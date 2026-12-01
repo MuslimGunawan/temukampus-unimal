@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import '../models/report_item.dart';
 import '../data/sample_data.dart';
+import '../widgets/app_modal.dart';
 
 class AddReportPage extends StatefulWidget {
   final Function(ReportItem) onAddReport;
+  final ReportItem? existingItem;
 
-  const AddReportPage({super.key, required this.onAddReport});
+  const AddReportPage({
+    super.key,
+    required this.onAddReport,
+    this.existingItem,
+  });
 
   @override
   State<AddReportPage> createState() => _AddReportPageState();
@@ -28,6 +34,27 @@ class _AddReportPageState extends State<AddReportPage> {
   final _imageUrlController = TextEditingController();
 
   bool _obscurePin = true;
+
+  bool get _isEditMode => widget.existingItem != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingItem;
+    if (existing != null) {
+      _selectedType = existing.type;
+      _selectedCategory = existing.category;
+      _selectedCampus = existing.campus;
+      _selectedDate = existing.date;
+      _titleController.text = existing.title;
+      _locationController.text = existing.specificLocation;
+      _descriptionController.text = existing.description;
+      _nameController.text = existing.reporterName;
+      _phoneController.text = existing.contactPhone;
+      _pinController.text = existing.secretPin;
+      _imageUrlController.text = existing.imageUrl ?? '';
+    }
+  }
 
   @override
   void dispose() {
@@ -72,14 +99,37 @@ class _AddReportPageState extends State<AddReportPage> {
     }
   }
 
-  void _submitForm() {
+  String? _validateImageUrl(String? val) {
+    if (val == null || val.trim().isEmpty) {
+      return null; // Opsional
+    }
+    final url = val.trim();
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme || (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return 'URL harus diawali dengan https:// atau http://';
+    }
+    if (uri.host.isEmpty || !uri.host.contains('.')) {
+      return 'Domain URL tidak valid (contoh: https://i.imgur.com/foto.jpg)';
+    }
+    final lower = url.toLowerCase();
+    if (lower.contains('drive.google.com') ||
+        lower.contains('photos.google.com') ||
+        lower.contains('instagram.com/p/') ||
+        lower.contains('facebook.com/')) {
+      return 'Gunakan tautan gambar langsung (.jpg/.png/.webp), bukan link halaman web atau Google Drive.';
+    }
+    return null;
+  }
+
+  Future<void> _submitForm() async {
     if (_formKey.currentState!.validate()) {
       final imgUrl = _imageUrlController.text.trim().isNotEmpty
           ? _imageUrlController.text.trim()
           : null;
 
+      final existing = widget.existingItem;
       final newItem = ReportItem(
-        id: 'rpt-${DateTime.now().millisecondsSinceEpoch}',
+        id: existing?.id ?? 'rpt-${DateTime.now().millisecondsSinceEpoch}',
         title: _titleController.text.trim(),
         category: _selectedCategory,
         type: _selectedType,
@@ -92,35 +142,48 @@ class _AddReportPageState extends State<AddReportPage> {
         secretPin: _pinController.text.trim(),
         icon: _getCategoryIcon(_selectedCategory),
         imageUrl: imgUrl,
+        isResolved: existing?.isResolved ?? false,
+        resolvedAt: existing?.resolvedAt,
+        isBookmarked: existing?.isBookmarked ?? false,
         isMyReport: true, // Otomatis masuk ke "Laporan Saya"
+        isFlagged: existing?.isFlagged ?? false,
+        flagReason: existing?.flagReason,
       );
 
       // Simpan data ke state utama
       widget.onAddReport(newItem);
 
-      // Bersihkan form secara menyeluruh (PIN kembali kosong)
-      _titleController.clear();
-      _locationController.clear();
-      _descriptionController.clear();
-      _nameController.clear();
-      _phoneController.clear();
-      _pinController.clear();
-      _imageUrlController.clear();
-      _selectedDate = DateTime.now();
-
-      if (Navigator.canPop(context)) {
-        Navigator.pop(context);
+      if (!_isEditMode) {
+        // Bersihkan form secara menyeluruh (PIN kembali kosong)
+        _titleController.clear();
+        _locationController.clear();
+        _descriptionController.clear();
+        _nameController.clear();
+        _phoneController.clear();
+        _pinController.clear();
+        _imageUrlController.clear();
+        setState(() {
+          _selectedDate = DateTime.now();
+        });
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Laporan berhasil dipublikasikan & tersimpan ke memori perangkat!',
-          ),
-          backgroundColor: Color(0xFF0D9488),
-          behavior: SnackBarBehavior.floating,
-        ),
+      if (!mounted) return;
+
+      await AppModal.showNotification(
+        context,
+        title: _isEditMode
+            ? 'Perubahan Disimpan!'
+            : 'Laporan Dipublikasikan!',
+        message: _isEditMode
+            ? 'Data laporan "${newItem.title}" berhasil diperbarui dan tersimpan di perangkat.'
+            : 'Laporan "${newItem.title}" kini tayang di Beranda dan tersimpan di memori perangkat.',
+        type: AppModalType.success,
+        buttonText: _isEditMode ? 'Kembali ke Detail' : 'Lihat di Beranda',
       );
+
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context, newItem);
+      }
     }
   }
 
@@ -136,9 +199,9 @@ class _AddReportPageState extends State<AddReportPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Buat Laporan Baru',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        title: Text(
+          _isEditMode ? 'Edit Laporan' : 'Buat Laporan Baru',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
         ),
       ),
       body: Form(
@@ -379,22 +442,75 @@ class _AddReportPageState extends State<AddReportPage> {
             const SizedBox(height: 14),
 
             // ===============================================================
-            // KELOMPOK 4: FOTO BARANG (MANDIRI & BEBAS TEMPLATE)
+            // KELOMPOK 4: FOTO BARANG (ATURAN WEB JELAS & BEBAS TEMPLATE)
             // ===============================================================
             _buildCardGroup(
-              title: '4. Foto Barang (Opsional)',
+              title: '4. Foto Barang via URL Web (Opsional)',
               icon: Icons.photo_camera_rounded,
               isDark: isDark,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Kotak Aturan Jelas Memasukkan Gambar dari Web
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF0F9FF),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF1E3A8A)
+                            : const Color(0xFFBAE6FD),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: const [
+                            Icon(Icons.info_outline_rounded,
+                                size: 16, color: Color(0xFF0284C7)),
+                            SizedBox(width: 6),
+                            Text(
+                              'Aturan Memasukkan Gambar dari Web:',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0284C7),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '• Wajib diawali https:// atau http:// dan mengarah langsung ke file gambar (.jpg, .jpeg, .png, .webp).\n'
+                          '• Gunakan hosting gambar yang mendukung tampilan Web/CORS (contoh: Imgur, Postimages, Unsplash, GitHub Raw).\n'
+                          '• Hindari link halaman web biasa atau link Google Drive (/file/d/...) karena diblokir browser.\n'
+                          '• Kosongkan jika tidak ada foto (sistem otomatis memakai ikon kategori).',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.45,
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF334155),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _imageUrlController,
+                    keyboardType: TextInputType.url,
+                    validator: _validateImageUrl,
                     decoration: InputDecoration(
                       labelText: 'Tautan URL Foto Barang',
-                      hintText: 'https://...',
+                      hintText: 'https://contoh.com/foto-barang.jpg',
                       prefixIcon: const Icon(Icons.link_rounded, size: 20),
-                      helperText: 'Opsional. Masukkan link gambar online jika ada foto bukti fisik.',
+                      helperText:
+                          'Opsional. Pastikan link dapat dibuka publik tanpa login.',
                       suffixIcon: _imageUrlController.text.isNotEmpty
                           ? IconButton(
                               icon: const Icon(Icons.clear_rounded, size: 18),
@@ -410,33 +526,54 @@ class _AddReportPageState extends State<AddReportPage> {
                       setState(() {});
                     },
                   ),
-                  if (_imageUrlController.text.trim().isNotEmpty) ...[
+                  if (_imageUrlController.text.trim().isNotEmpty &&
+                      _validateImageUrl(_imageUrlController.text) == null) ...[
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: SizedBox(
-                            width: 60,
-                            height: 60,
-                            child: Image.network(
-                              _imageUrlController.text.trim(),
-                              fit: BoxFit.cover,
-                              errorBuilder: (ctx, err, stack) => Container(
-                                color: Colors.grey.shade300,
-                                child: const Icon(Icons.broken_image_rounded, size: 24, color: Colors.grey),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: double.infinity,
+                        height: 140,
+                        color: isDark
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFFF1F5F9),
+                        child: Image.network(
+                          _imageUrlController.text.trim(),
+                          fit: BoxFit.cover,
+                          loadingBuilder: (ctx, child, loadingProgress) {
+                            if (loadingProgress == null) return child;
+                            return const Center(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(strokeWidth: 2.5),
                               ),
+                            );
+                          },
+                          errorBuilder: (ctx, err, stack) => Container(
+                            padding: const EdgeInsets.all(12),
+                            color: const Color(0xFFFEF2F2),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: const [
+                                Icon(Icons.broken_image_rounded,
+                                    size: 26, color: Color(0xFFEF4444)),
+                                SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Gagal memuat pratinjau gambar di Web. Pastikan URL adalah link gambar langsung & mendukung akses CORS.',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFFB91C1C),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'Pratinjau foto barang berhasil dimuat.',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF0D9488), fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ],
@@ -540,10 +677,12 @@ class _AddReportPageState extends State<AddReportPage> {
                 ),
               ),
               onPressed: _submitForm,
-              icon: const Icon(Icons.send_rounded),
-              label: const Text(
-                'Publikasikan Laporan Sekarang',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              icon: Icon(_isEditMode ? Icons.save_rounded : Icons.send_rounded),
+              label: Text(
+                _isEditMode
+                    ? 'Simpan Perubahan Laporan'
+                    : 'Publikasikan Laporan Sekarang',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
           ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_modal.dart';
 
 class AboutPage extends StatelessWidget {
   final bool isDarkMode;
@@ -368,12 +369,12 @@ class AboutPage extends StatelessWidget {
                         onPressed: () {
                           Navigator.pop(ctx);
                           onResetData();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Data berhasil di-reset ke sampel bawaan'),
-                              backgroundColor: Color(0xFF1E3A8A),
-                              behavior: SnackBarBehavior.floating,
-                            ),
+                          AppModal.showNotification(
+                            context,
+                            title: 'Data Demo Direset',
+                            message:
+                                'Seluruh data laporan telah dikembalikan ke sampel awal TemuKampus UNIMAL.',
+                            type: AppModalType.info,
                           );
                         },
                         child: const Text('Reset'),

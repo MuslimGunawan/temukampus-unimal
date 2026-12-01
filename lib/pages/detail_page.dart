@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/report_item.dart';
+import '../widgets/app_modal.dart';
+import 'add_report_page.dart';
 
 class DetailPage extends StatefulWidget {
   final ReportItem item;
@@ -263,9 +265,86 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  void _toggleResolveStatus() {
+  Future<bool> _verifyPinIfNeeded(String actionTitle) async {
+    if (_currentItem.secretPin.isEmpty) return true;
+
+    final pinController = TextEditingController();
+    String? errorText;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) {
+          return AlertDialog(
+            icon: const Icon(Icons.lock_rounded, size: 34, color: Color(0xFF1E3A8A)),
+            title: Text(
+              actionTitle,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Masukkan 4 digit PIN keamanan yang Anda buat saat mempublikasikan laporan ini.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: pinController,
+                  keyboardType: TextInputType.number,
+                  obscureText: true,
+                  maxLength: 4,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 8,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: '••••',
+                    errorText: errorText,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E3A8A)),
+                onPressed: () {
+                  if (pinController.text.trim() == _currentItem.secretPin) {
+                    Navigator.pop(ctx, true);
+                  } else {
+                    setDlgState(() {
+                      errorText = 'PIN salah. Coba periksa kembali.';
+                    });
+                  }
+                },
+                child: const Text('Verifikasi'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    pinController.dispose();
+    return result == true;
+  }
+
+  Future<void> _toggleResolveStatus() async {
+    final willResolve = !_currentItem.isResolved;
+    final verified = await _verifyPinIfNeeded(
+      willResolve ? 'Konfirmasi Barang Kembali' : 'Aktifkan Kembali Laporan',
+    );
+    if (!verified || !mounted) return;
+
     setState(() {
-      _currentItem.isResolved = !_currentItem.isResolved;
+      _currentItem.isResolved = willResolve;
       if (_currentItem.isResolved) {
         _currentItem.resolvedAt = DateTime.now();
       } else {
@@ -273,17 +352,17 @@ class _DetailPageState extends State<DetailPage> {
       }
     });
     widget.onStatusChanged(_currentItem);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _currentItem.isResolved
-              ? 'Laporan ditandai SELESAI / SUDAH KEMBALI'
-              : 'Status laporan diaktifkan kembali',
-        ),
-        backgroundColor:
-            _currentItem.isResolved ? const Color(0xFF0F766E) : const Color(0xFFD97706),
-        behavior: SnackBarBehavior.floating,
-      ),
+
+    await AppModal.showNotification(
+      context,
+      title: _currentItem.isResolved
+          ? 'Alhamdulillah, Barang Kembali!'
+          : 'Laporan Diaktifkan Kembali',
+      message: _currentItem.isResolved
+          ? 'Laporan "${_currentItem.title}" telah ditandai SELESAI dan dipindahkan ke Arsip Selesai.'
+          : 'Status laporan "${_currentItem.title}" kini aktif kembali di Beranda.',
+      type: _currentItem.isResolved ? AppModalType.success : AppModalType.info,
+      buttonText: 'OK, Mengerti',
     );
   }
 
@@ -306,41 +385,96 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
-  void _confirmDelete() {
-    showDialog(
+  Future<void> _confirmDelete() async {
+    final pinController = TextEditingController();
+    String? errorText;
+    final hasPin = _currentItem.secretPin.isNotEmpty;
+
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.delete_forever_rounded, size: 36, color: Color(0xFFEF4444)),
-        title: const Text('Hapus Laporan?'),
-        content: const Text(
-          'Laporan ini akan dihapus secara permanen dari sistem TemuKampus.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              if (widget.onDelete != null) {
-                widget.onDelete!(_currentItem.id);
-              }
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Laporan berhasil dihapus'),
-                  backgroundColor: Color(0xFFEF4444),
-                  behavior: SnackBarBehavior.floating,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) {
+          return AlertDialog(
+            icon: const Icon(Icons.delete_forever_rounded,
+                size: 36, color: Color(0xFFEF4444)),
+            title: const Text('Hapus Laporan?'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Laporan ini akan dihapus secara permanen dari sistem TemuKampus.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13),
                 ),
-              );
-            },
-            child: const Text('Ya, Hapus'),
-          ),
-        ],
+                if (hasPin) ...[
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: pinController,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 6,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Masukkan PIN Keamanan (4 Digit)',
+                      hintText: '••••',
+                      errorText: errorText,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFEF4444)),
+                onPressed: () {
+                  if (hasPin &&
+                      pinController.text.trim() != _currentItem.secretPin) {
+                    setDlgState(() {
+                      errorText = 'PIN salah. Penghapusan dibatalkan.';
+                    });
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                child: const Text('Ya, Hapus'),
+              ),
+            ],
+          );
+        },
       ),
     );
+
+    pinController.dispose();
+
+    if (confirmed == true && mounted) {
+      final deletedTitle = _currentItem.title;
+      if (widget.onDelete != null) {
+        widget.onDelete!(_currentItem.id);
+      }
+
+      await AppModal.showNotification(
+        context,
+        title: 'Laporan Berhasil Dihapus',
+        message:
+            'Laporan "$deletedTitle" telah dihapus secara permanen dari perangkat.',
+        type: AppModalType.delete,
+        buttonText: 'Tutup',
+      );
+
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+    }
   }
 
   void _reportSuspiciousDialog() {
@@ -923,6 +1057,37 @@ class _DetailPageState extends State<DetailPage> {
                         backgroundColor: const Color(0xFF0F766E),
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final updated = await Navigator.push<ReportItem>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (ctx) => AddReportPage(
+                              existingItem: _currentItem,
+                              onAddReport: (editedItem) {
+                                widget.onStatusChanged(editedItem);
+                              },
+                            ),
+                          ),
+                        );
+                        if (updated != null && mounted) {
+                          setState(() {
+                            _currentItem = updated;
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.edit_rounded, color: Color(0xFF1E3A8A)),
+                      label: const Text('Edit Detail Laporan'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        foregroundColor: const Color(0xFF1E3A8A),
+                        side: const BorderSide(color: Color(0xFF1E3A8A)),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
