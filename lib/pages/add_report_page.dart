@@ -594,7 +594,7 @@ class _AddReportPageState extends State<AddReportPage> {
                     controller: _nameController,
                     decoration: const InputDecoration(
                       labelText: 'Nama Lengkap Anda *',
-                      hintText: 'Contoh: Muslim Gunawan',
+                      hintText: 'Masukkan nama lengkap Anda',
                       prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                     ),
                     validator: (val) {
@@ -611,9 +611,10 @@ class _AddReportPageState extends State<AddReportPage> {
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
                       labelText: 'No. WhatsApp *',
-                      hintText: 'Contoh: 085260356561',
+                      hintText: '08xxxxxxxxxx',
                       prefixIcon: Icon(Icons.phone_rounded, size: 20),
-                      helperText: 'Nomor akan disamarkan di publik (0852-••••-6561)',
+                      helperText:
+                          'Nomor akan disamarkan di publik (08xx-••••-xxxx)',
                     ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
