@@ -488,11 +488,6 @@ class _HomePageState extends State<HomePage> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF1E3A8A), Color(0xFF0D9488)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
                 borderRadius: BorderRadius.circular(13),
                 boxShadow: [
                   BoxShadow(
@@ -502,10 +497,12 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.travel_explore_rounded,
-                color: Colors.white,
-                size: 23,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: Image.asset(
+                  'assets/images/logo.jpg',
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -603,7 +600,10 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: Column(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1080),
+          child: Column(
         children: [
           // =================================================================
           // 1. MINI METRIC BANNER STATISTIK MODERN
@@ -825,39 +825,83 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 8),
 
           // =================================================================
-          // 4. LISTVIEW FEED KARTU LAPORAN YANG SEKARANG LEGA & MENYALA
+          // 4. FEED KARTU LAPORAN RESPONSIF (LIST DI HP, GRID DI TABLET/WEB)
           // =================================================================
           Expanded(
             child: list.isEmpty
                 ? _buildEmptyState(isDark)
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                    itemCount: list.length,
-                    itemBuilder: (context, index) {
-                      final item = list[index];
-                      return ReportCard(
-                        item: item,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (ctx) => DetailPage(
-                                item: item,
-                                onStatusChanged: widget.onStatusChanged,
-                                onToggleBookmark: widget.onToggleBookmark,
-                                onDelete: widget.onDelete,
-                              ),
-                            ),
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth >= 700) {
+                        final crossAxisCount =
+                            constraints.maxWidth >= 1000 ? 3 : 2;
+                        return GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: crossAxisCount,
+                            crossAxisSpacing: 16,
+                            mainAxisSpacing: 4,
+                            mainAxisExtent: 345,
+                          ),
+                          itemCount: list.length,
+                          itemBuilder: (context, index) {
+                            final item = list[index];
+                            return ReportCard(
+                              item: item,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (ctx) => DetailPage(
+                                      item: item,
+                                      onStatusChanged: widget.onStatusChanged,
+                                      onToggleBookmark: widget.onToggleBookmark,
+                                      onDelete: widget.onDelete,
+                                    ),
+                                  ),
+                                );
+                              },
+                              onToggleBookmark: () =>
+                                  widget.onToggleBookmark(item),
+                            );
+                          },
+                        );
+                      }
+
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                        itemCount: list.length,
+                        itemBuilder: (context, index) {
+                          final item = list[index];
+                          return ReportCard(
+                            item: item,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (ctx) => DetailPage(
+                                    item: item,
+                                    onStatusChanged: widget.onStatusChanged,
+                                    onToggleBookmark: widget.onToggleBookmark,
+                                    onDelete: widget.onDelete,
+                                  ),
+                                ),
+                              );
+                            },
+                            onToggleBookmark: () =>
+                                widget.onToggleBookmark(item),
                           );
                         },
-                        onToggleBookmark: () => widget.onToggleBookmark(item),
                       );
                     },
                   ),
           ),
         ],
       ),
-    );
+    ),
+  ),
+);
   }
 
   Widget _buildActiveFilterChip(String label, VoidCallback onRemove, bool isDark) {

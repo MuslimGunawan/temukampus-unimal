@@ -35,7 +35,10 @@ class MyReportsPage extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
         ),
       ),
-      body: Column(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Column(
         children: [
           // Banner Profil Pelapor
           Container(
@@ -235,6 +238,8 @@ class MyReportsPage extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ),
+  ),
+);
   }
 }
