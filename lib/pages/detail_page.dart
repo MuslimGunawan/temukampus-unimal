@@ -7,16 +7,20 @@ import 'add_report_page.dart';
 
 class DetailPage extends StatefulWidget {
   final ReportItem item;
+  final Map<String, String> userProfile;
   final Function(ReportItem) onStatusChanged;
   final Function(ReportItem) onToggleBookmark;
   final Function(String id)? onDelete;
+  final VoidCallback? onGoToAccount;
 
   const DetailPage({
     super.key,
     required this.item,
+    this.userProfile = const {},
     required this.onStatusChanged,
     required this.onToggleBookmark,
     this.onDelete,
+    this.onGoToAccount,
   });
 
   @override
@@ -50,10 +54,22 @@ class _DetailPageState extends State<DetailPage> {
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
 
+  bool get _isClaimantProfileComplete =>
+      (widget.userProfile['name']?.trim().isNotEmpty ?? false) &&
+      (widget.userProfile['nim']?.trim().isNotEmpty ?? false) &&
+      (widget.userProfile['phone']?.trim().isNotEmpty ?? false);
+
   String _getGeneratedWhatsAppMessage() {
+    final claimName = widget.userProfile['name']?.trim() ?? '';
+    final claimNim = widget.userProfile['nim']?.trim() ?? '';
+    final claimProdi = widget.userProfile['prodi']?.trim() ?? '';
+    final identity = claimName.isNotEmpty
+        ? ' Saya $claimName (NIM: $claimNim${claimProdi.isNotEmpty ? ", $claimProdi" : ""}).'
+        : '';
+
     return _currentItem.type == ReportType.lost
-        ? 'Halo ${_currentItem.reporterName}, saya melihat laporan barang hilang Anda ("${_currentItem.title}") di aplikasi TemuKampus UNIMAL. Saya ingin mengabarkan informasi terkait barang tersebut.'
-        : 'Halo ${_currentItem.reporterName}, saya melihat laporan barang ditemukan ("${_currentItem.title}") di aplikasi TemuKampus UNIMAL. Saya ingin mengonfirmasi bahwa itu barang saya.';
+        ? 'Halo ${_currentItem.reporterName}, saya melihat laporan barang hilang Anda ("${_currentItem.title}") di aplikasi TemuKampus UNIMAL.$identity Saya ingin mengabarkan informasi terkait barang tersebut.'
+        : 'Halo ${_currentItem.reporterName}, saya melihat laporan barang ditemukan ("${_currentItem.title}") di aplikasi TemuKampus UNIMAL.$identity Saya ingin mengonfirmasi bahwa itu barang saya.';
   }
 
   String _getCleanWhatsAppNumber() {
@@ -67,6 +83,24 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   void _showWhatsAppSheet() {
+    if (!_isClaimantProfileComplete) {
+      AppModal.showNotification(
+        context,
+        title: 'Lengkapi Biodata untuk Klaim',
+        message:
+            'Untuk mencegah klaim palsu dan penipuan, Anda wajib melengkapi Nama, NIM, dan No. WhatsApp di menu Akun sebelum menghubungi pelapor.',
+        type: AppModalType.warning,
+        buttonText: 'Buka Menu Akun',
+        onPressed: () {
+          if (Navigator.canPop(context)) {
+            Navigator.pop(context);
+          }
+          widget.onGoToAccount?.call();
+        },
+      );
+      return;
+    }
+
     final cleanPhone = _getCleanWhatsAppNumber();
     final message = _getGeneratedWhatsAppMessage();
     final waUrl = 'https://wa.me/$cleanPhone?text=${Uri.encodeComponent(message)}';

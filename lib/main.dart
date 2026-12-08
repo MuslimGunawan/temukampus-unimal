@@ -343,11 +343,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final List<Widget> pages = [
       HomePage(
         reports: _reports,
+        userProfile: _userProfile,
         onAddReport: _addNewReport,
         onStatusChanged: _updateReportStatus,
         onToggleBookmark: _toggleBookmark,
         onDelete: _deleteReport,
         onOpenAddReport: _openAddReportPage,
+        onGoToAccount: () => setState(() => _currentIndex = 2),
       ),
       MyReportsPage(
         reports: _reports,
@@ -356,6 +358,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         onToggleBookmark: _toggleBookmark,
         onDelete: _deleteReport,
         onNavigateToAdd: _openAddReportPage,
+        onGoToAccount: () => setState(() => _currentIndex = 2),
       ),
       AccountPage(
         isDarkMode: widget.isDarkMode,

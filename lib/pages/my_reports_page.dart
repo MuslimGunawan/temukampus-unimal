@@ -10,6 +10,7 @@ class MyReportsPage extends StatelessWidget {
   final Function(ReportItem) onToggleBookmark;
   final Function(String id) onDelete;
   final VoidCallback onNavigateToAdd;
+  final VoidCallback? onGoToAccount;
 
   const MyReportsPage({
     super.key,
@@ -19,6 +20,7 @@ class MyReportsPage extends StatelessWidget {
     required this.onToggleBookmark,
     required this.onDelete,
     required this.onNavigateToAdd,
+    this.onGoToAccount,
   });
 
   @override
@@ -252,9 +254,11 @@ class MyReportsPage extends StatelessWidget {
                             MaterialPageRoute(
                               builder: (ctx) => DetailPage(
                                 item: item,
+                                userProfile: userProfile,
                                 onStatusChanged: onStatusChanged,
                                 onToggleBookmark: onToggleBookmark,
                                 onDelete: onDelete,
+                                onGoToAccount: onGoToAccount,
                               ),
                             ),
                           );

@@ -6,20 +6,24 @@ import 'detail_page.dart';
 
 class HomePage extends StatefulWidget {
   final List<ReportItem> reports;
+  final Map<String, String> userProfile;
   final Function(ReportItem) onAddReport;
   final Function(ReportItem) onStatusChanged;
   final Function(ReportItem) onToggleBookmark;
   final Function(String id) onDelete;
   final VoidCallback? onOpenAddReport;
+  final VoidCallback? onGoToAccount;
 
   const HomePage({
     super.key,
     required this.reports,
+    this.userProfile = const {},
     required this.onAddReport,
     required this.onStatusChanged,
     required this.onToggleBookmark,
     required this.onDelete,
     this.onOpenAddReport,
+    this.onGoToAccount,
   });
 
   @override
@@ -843,9 +847,11 @@ class _HomePageState extends State<HomePage> {
                                   MaterialPageRoute(
                                     builder: (ctx) => DetailPage(
                                       item: item,
+                                      userProfile: widget.userProfile,
                                       onStatusChanged: widget.onStatusChanged,
                                       onToggleBookmark: widget.onToggleBookmark,
                                       onDelete: widget.onDelete,
+                                      onGoToAccount: widget.onGoToAccount,
                                     ),
                                   ),
                                 );
@@ -870,9 +876,11 @@ class _HomePageState extends State<HomePage> {
                                 MaterialPageRoute(
                                   builder: (ctx) => DetailPage(
                                     item: item,
+                                    userProfile: widget.userProfile,
                                     onStatusChanged: widget.onStatusChanged,
                                     onToggleBookmark: widget.onToggleBookmark,
                                     onDelete: widget.onDelete,
+                                    onGoToAccount: widget.onGoToAccount,
                                   ),
                                 ),
                               );
