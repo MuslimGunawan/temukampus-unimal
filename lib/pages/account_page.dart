@@ -30,6 +30,7 @@ class AccountPage extends StatelessWidget {
     final nimCtrl = TextEditingController(text: userProfile['nim'] ?? '');
     final prodiCtrl = TextEditingController(text: userProfile['prodi'] ?? '');
     final phoneCtrl = TextEditingController(text: userProfile['phone'] ?? '');
+    final pinCtrl = TextEditingController(text: userProfile['pin'] ?? '');
     final formKey = GlobalKey<FormState>();
 
     showDialog(
@@ -103,6 +104,25 @@ class AccountPage extends StatelessWidget {
                     return null;
                   },
                 ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: pinCtrl,
+                  keyboardType: TextInputType.number,
+                  obscureText: true,
+                  maxLength: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'PIN Akun (4 Digit) *',
+                    hintText: 'Rahasia untuk pulihkan akun di HP lain',
+                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 18),
+                  ),
+                  validator: (v) {
+                    final clean = (v ?? '').trim();
+                    if (clean.length != 4 || int.tryParse(clean) == null) {
+                      return 'PIN Akun harus tepat 4 digit angka';
+                    }
+                    return null;
+                  },
+                ),
               ],
             ),
           ),
@@ -121,6 +141,7 @@ class AccountPage extends StatelessWidget {
                 'nim': nimCtrl.text.trim(),
                 'prodi': prodiCtrl.text.trim(),
                 'phone': phoneCtrl.text.trim(),
+                'pin': pinCtrl.text.trim(),
               };
               Navigator.pop(ctx);
               if (onSaveProfile != null) {
@@ -143,6 +164,7 @@ class AccountPage extends StatelessWidget {
 
   void _showRestoreByNimDialog(BuildContext context) {
     final nimCtrl = TextEditingController();
+    final pinCtrl = TextEditingController();
     bool isSearching = false;
     String? errorMsg;
 
@@ -152,14 +174,14 @@ class AccountPage extends StatelessWidget {
         builder: (context, setDlgState) => AlertDialog(
           icon: const Icon(Icons.sync_rounded, size: 34, color: Color(0xFF1E3A8A)),
           title: const Text(
-            'Pulihkan Akun via NIM',
+            'Pulihkan Akun via NIM & PIN',
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Jika Anda ganti HP atau membuka di perangkat lain, masukkan NIM Anda untuk menyinkronkan biodata & laporan Anda dari cloud.',
+                'Masukkan NIM dan PIN Akun 4 digit Anda untuk menyinkronkan biodata & laporan dengan aman di perangkat ini.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12),
               ),
@@ -167,10 +189,22 @@ class AccountPage extends StatelessWidget {
               TextField(
                 controller: nimCtrl,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Masukkan NIM Anda',
                   hintText: 'Contoh: 240170036',
-                  prefixIcon: const Icon(Icons.numbers_rounded, size: 18),
+                  prefixIcon: Icon(Icons.numbers_rounded, size: 18),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: pinCtrl,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 4,
+                decoration: InputDecoration(
+                  labelText: 'PIN Akun (4 Digit)',
+                  hintText: '••••',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
                   errorText: errorMsg,
                 ),
               ),
@@ -187,20 +221,24 @@ class AccountPage extends StatelessWidget {
                   ? null
                   : () async {
                       final nim = nimCtrl.text.trim();
-                      if (nim.isEmpty) {
-                        setDlgState(() => errorMsg = 'NIM wajib diisi');
+                      final pin = pinCtrl.text.trim();
+                      if (nim.isEmpty || pin.length != 4) {
+                        setDlgState(() => errorMsg = 'NIM dan PIN 4 digit wajib diisi');
                         return;
                       }
                       setDlgState(() {
                         isSearching = true;
                         errorMsg = null;
                       });
-                      final found = await SupabaseService.fetchProfileByNim(nim);
+                      final found = await SupabaseService.fetchProfileByNim(
+                        nim,
+                        pin: pin,
+                      );
                       if (!ctx.mounted) return;
                       if (found == null) {
                         setDlgState(() {
                           isSearching = false;
-                          errorMsg = 'NIM belum terdaftar di cloud. Silakan isi biodata baru.';
+                          errorMsg = 'NIM belum terdaftar atau PIN Akun salah.';
                         });
                         return;
                       }
@@ -214,7 +252,7 @@ class AccountPage extends StatelessWidget {
                         type: AppModalType.success,
                       );
                     },
-              child: Text(isSearching ? 'Mencari...' : 'Sinkronkan'),
+              child: Text(isSearching ? 'Memverifikasi...' : 'Sinkronkan'),
             ),
           ],
         ),

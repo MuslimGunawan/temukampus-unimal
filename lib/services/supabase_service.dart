@@ -228,12 +228,16 @@ class SupabaseService {
         'name': (profile['name'] ?? '').trim(),
         'prodi': (profile['prodi'] ?? '').trim(),
         'phone': (profile['phone'] ?? '').trim(),
+        'pin': (profile['pin'] ?? '').trim(),
         'updated_at': DateTime.now().toIso8601String(),
       });
     } catch (_) {}
   }
 
-  static Future<Map<String, String>?> fetchProfileByNim(String nim) async {
+  static Future<Map<String, String>?> fetchProfileByNim(
+    String nim, {
+    String? pin,
+  }) async {
     final client = _client;
     final cleanNim = nim.trim();
     if (client == null || cleanNim.isEmpty) return null;
@@ -244,11 +248,18 @@ class SupabaseService {
           .eq('nim', cleanNim)
           .maybeSingle();
       if (row == null) return null;
+
+      final storedPin = row['pin']?.toString() ?? '';
+      if (pin != null && storedPin.isNotEmpty && storedPin != pin.trim()) {
+        return null; // PIN tidak cocok -> tolak pemulihan akun
+      }
+
       return {
         'nim': row['nim']?.toString() ?? cleanNim,
         'name': row['name']?.toString() ?? '',
         'prodi': row['prodi']?.toString() ?? '',
         'phone': row['phone']?.toString() ?? '',
+        'pin': storedPin,
       };
     } catch (_) {
       return null;

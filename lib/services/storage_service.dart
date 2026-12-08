@@ -74,10 +74,11 @@ class StorageService {
           'nim': decoded['nim']?.toString() ?? '',
           'prodi': decoded['prodi']?.toString() ?? '',
           'phone': decoded['phone']?.toString() ?? '',
+          'pin': decoded['pin']?.toString() ?? '',
         };
       }
     } catch (_) {}
-    return {'name': '', 'nim': '', 'prodi': '', 'phone': ''};
+    return {'name': '', 'nim': '', 'prodi': '', 'phone': '', 'pin': ''};
   }
 
   static Future<void> saveUserProfile(Map<String, String> profile) async {
