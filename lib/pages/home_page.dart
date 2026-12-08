@@ -606,50 +606,59 @@ class _HomePageState extends State<HomePage> {
           child: Column(
         children: [
           // =================================================================
-          // 1. MINI METRIC BANNER STATISTIK MODERN
+          // 1. HERO SUMMARY CARD MODERN (TERINSPIRASI REFERENSI 1 & 4)
           // =================================================================
           Container(
-            margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            margin: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: isDark
-                    ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                    : [const Color(0xFFEFF6FF), const Color(0xFFF0FDF4)],
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
+                    ? [const Color(0xFF1E1B4B), const Color(0xFF0F766E)]
+                    : [const Color(0xFF1E3A8A), const Color(0xFF0D9488)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark ? const Color(0xFF334155) : const Color(0xFFDBEAFE),
-              ),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0D9488).withValues(alpha: isDark ? 0.35 : 0.25),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: Row(
               children: [
                 Expanded(
-                  child: _buildMetricItem(
-                    label: 'Total Barang',
+                  child: _buildHeroMetric(
+                    label: 'Total Laporan',
                     value: '$totalReports',
-                    color: const Color(0xFF2563EB),
                     icon: Icons.inventory_2_rounded,
                   ),
                 ),
-                _buildMetricDivider(isDark),
+                Container(
+                  width: 1,
+                  height: 36,
+                  color: Colors.white.withValues(alpha: 0.22),
+                ),
                 Expanded(
-                  child: _buildMetricItem(
+                  child: _buildHeroMetric(
                     label: 'Masih Dicari',
                     value: '$lostCount',
-                    color: const Color(0xFFEF4444),
                     icon: Icons.search_rounded,
                   ),
                 ),
-                _buildMetricDivider(isDark),
+                Container(
+                  width: 1,
+                  height: 36,
+                  color: Colors.white.withValues(alpha: 0.22),
+                ),
                 Expanded(
-                  child: _buildMetricItem(
-                    label: 'Kembali',
+                  child: _buildHeroMetric(
+                    label: 'Sudah Kembali',
                     value: '$resolvedCount',
-                    color: const Color(0xFF10B981),
-                    icon: Icons.check_circle_rounded,
+                    icon: Icons.verified_rounded,
                   ),
                 ),
               ],
@@ -930,6 +939,46 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildHeroMetric({
+    required String label,
+    required String value,
+    required IconData icon,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 17, color: Colors.white),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            height: 1.0,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 10.5,
+            color: Colors.white.withValues(alpha: 0.85),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 

@@ -7,12 +7,14 @@ class AddReportPage extends StatefulWidget {
   final Function(ReportItem) onAddReport;
   final ReportItem? existingItem;
   final Map<String, String>? userProfile;
+  final VoidCallback? onGoToAccount;
 
   const AddReportPage({
     super.key,
     required this.onAddReport,
     this.existingItem,
     this.userProfile,
+    this.onGoToAccount,
   });
 
   @override
@@ -38,6 +40,15 @@ class _AddReportPageState extends State<AddReportPage> {
   bool _obscurePin = true;
 
   bool get _isEditMode => widget.existingItem != null;
+
+  bool get _isBiodataComplete {
+    if (_isEditMode) return true;
+    final profile = widget.userProfile;
+    if (profile == null) return false;
+    return (profile['name']?.trim().isNotEmpty ?? false) &&
+        (profile['nim']?.trim().isNotEmpty ?? false) &&
+        (profile['phone']?.trim().isNotEmpty ?? false);
+  }
 
   @override
   void initState() {
@@ -224,7 +235,83 @@ class _AddReportPageState extends State<AddReportPage> {
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
         ),
       ),
-      body: Form(
+      body: !_isBiodataComplete
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0D9488).withValues(alpha: 0.14),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.badge_rounded,
+                            size: 46,
+                            color: Color(0xFF0D9488),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Lengkapi Biodata Terlebih Dahulu',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 17.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Untuk mencegah laporan palsu dan menjaga keamanan civitas akademika UNIMAL, Anda wajib melengkapi Nama, NIM, dan No. WhatsApp di menu Akun sebelum membuat laporan.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.5,
+                            color: isDark
+                                ? const Color(0xFFCBD5E1)
+                                : const Color(0xFF475569),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF0D9488),
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: widget.onGoToAccount,
+                          icon: const Icon(Icons.person_rounded),
+                          label: const Text(
+                            'Buka Menu Akun & Lengkapi Biodata',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

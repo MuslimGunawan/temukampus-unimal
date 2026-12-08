@@ -5,7 +5,8 @@ import 'services/storage_service.dart';
 import 'pages/home_page.dart';
 import 'pages/my_reports_page.dart';
 import 'pages/add_report_page.dart';
-import 'pages/about_page.dart';
+import 'pages/account_page.dart';
+import 'widgets/iphone_preview_wrapper.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -169,9 +170,11 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
         ),
       ),
 
-      home: MainNavigationScreen(
-        isDarkMode: _themeMode == ThemeMode.dark,
-        onToggleDarkMode: _toggleTheme,
+      home: IPhonePreviewWrapper(
+        child: MainNavigationScreen(
+          isDarkMode: _themeMode == ThemeMode.dark,
+          onToggleDarkMode: _toggleTheme,
+        ),
       ),
     );
   }
@@ -300,13 +303,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       AddReportPage(
         onAddReport: _addNewReport,
         userProfile: _userProfile,
+        onGoToAccount: () {
+          setState(() {
+            _currentIndex = 3; // Pindah ke tab Akun
+          });
+        },
       ),
-      AboutPage(
+      AccountPage(
         isDarkMode: widget.isDarkMode,
         onToggleDarkMode: widget.onToggleDarkMode,
         onResetData: _resetData,
         userProfile: _userProfile,
         onSaveProfile: _updateUserProfile,
+        myReportsCount: _reports.where((r) => r.isMyReport).length,
       ),
     ];
 
@@ -341,9 +350,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             label: 'Lapor',
           ),
           NavigationDestination(
-            icon: Icon(Icons.info_outline),
-            selectedIcon: Icon(Icons.info_rounded),
-            label: 'Tentang',
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Akun',
           ),
         ],
       ),
