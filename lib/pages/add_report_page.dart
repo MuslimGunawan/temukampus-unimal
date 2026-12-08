@@ -6,11 +6,13 @@ import '../widgets/app_modal.dart';
 class AddReportPage extends StatefulWidget {
   final Function(ReportItem) onAddReport;
   final ReportItem? existingItem;
+  final Map<String, String>? userProfile;
 
   const AddReportPage({
     super.key,
     required this.onAddReport,
     this.existingItem,
+    this.userProfile,
   });
 
   @override
@@ -53,6 +55,24 @@ class _AddReportPageState extends State<AddReportPage> {
       _phoneController.text = existing.contactPhone;
       _pinController.text = existing.secretPin;
       _imageUrlController.text = existing.imageUrl ?? '';
+    } else if (widget.userProfile != null) {
+      _nameController.text = widget.userProfile!['name'] ?? '';
+      _phoneController.text = widget.userProfile!['phone'] ?? '';
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AddReportPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isEditMode && widget.userProfile != null) {
+      if (_nameController.text.isEmpty &&
+          (widget.userProfile!['name']?.isNotEmpty ?? false)) {
+        _nameController.text = widget.userProfile!['name']!;
+      }
+      if (_phoneController.text.isEmpty &&
+          (widget.userProfile!['phone']?.isNotEmpty ?? false)) {
+        _phoneController.text = widget.userProfile!['phone']!;
+      }
     }
   }
 

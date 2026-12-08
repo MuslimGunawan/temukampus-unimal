@@ -5,13 +5,114 @@ class AboutPage extends StatelessWidget {
   final bool isDarkMode;
   final Function(bool) onToggleDarkMode;
   final VoidCallback onResetData;
+  final Map<String, String> userProfile;
+  final Function(Map<String, String>)? onSaveProfile;
 
   const AboutPage({
     super.key,
     required this.isDarkMode,
     required this.onToggleDarkMode,
     required this.onResetData,
+    this.userProfile = const {},
+    this.onSaveProfile,
   });
+
+  void _showProfileDialog(BuildContext context) {
+    final nameCtrl = TextEditingController(text: userProfile['name'] ?? '');
+    final nimCtrl = TextEditingController(text: userProfile['nim'] ?? '');
+    final prodiCtrl = TextEditingController(text: userProfile['prodi'] ?? '');
+    final phoneCtrl = TextEditingController(text: userProfile['phone'] ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.badge_rounded, size: 34, color: Color(0xFF1E3A8A)),
+        title: const Text(
+          'Biodata Mahasiswa',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Data ini disimpan lokal di perangkat untuk mengisi otomatis formulir laporan Anda.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Lengkap',
+                  hintText: 'Masukkan nama lengkap',
+                  prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: nimCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'NIM',
+                  hintText: 'Masukkan NIM Anda',
+                  prefixIcon: Icon(Icons.numbers_rounded, size: 18),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: prodiCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Program Studi',
+                  hintText: 'Contoh: Teknik Informatika',
+                  prefixIcon: Icon(Icons.school_outlined, size: 18),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'No. WhatsApp',
+                  hintText: '08xxxxxxxxxx',
+                  prefixIcon: Icon(Icons.phone_outlined, size: 18),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E3A8A)),
+            onPressed: () {
+              final updated = {
+                'name': nameCtrl.text.trim(),
+                'nim': nimCtrl.text.trim(),
+                'prodi': prodiCtrl.text.trim(),
+                'phone': phoneCtrl.text.trim(),
+              };
+              Navigator.pop(ctx);
+              if (onSaveProfile != null) {
+                onSaveProfile!(updated);
+              }
+              AppModal.showNotification(
+                context,
+                title: 'Biodata Disimpan!',
+                message:
+                    'Profil mahasiswa berhasil disimpan dan akan otomatis terisi saat Anda membuat laporan baru.',
+                type: AppModalType.success,
+              );
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +238,46 @@ class AboutPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
+
+            // BIODATA MAHASISWA (AUTO-FILL)
+            Material(
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                ),
+              ),
+              child: ListTile(
+                onTap: () => _showProfileDialog(context),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0D9488).withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.badge_rounded,
+                    color: Color(0xFF0D9488),
+                  ),
+                ),
+                title: Text(
+                  (userProfile['name']?.isNotEmpty ?? false)
+                      ? userProfile['name']!
+                      : 'Lengkapi Biodata Mahasiswa',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                ),
+                subtitle: Text(
+                  (userProfile['nim']?.isNotEmpty ?? false)
+                      ? 'NIM: ${userProfile['nim']} • Otomatis isi form lapor'
+                      : 'Simpan nama, NIM & WA agar form lapor terisi otomatis',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                trailing: const Icon(Icons.edit_rounded, size: 18),
+              ),
+            ),
+            const SizedBox(height: 12),
 
             // PENGATURAN TEMA APLIKASI (Dark Mode / Light Mode)
             Material(

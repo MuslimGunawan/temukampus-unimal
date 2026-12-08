@@ -5,6 +5,7 @@ import 'detail_page.dart';
 
 class MyReportsPage extends StatelessWidget {
   final List<ReportItem> reports;
+  final Map<String, String> userProfile;
   final Function(ReportItem) onStatusChanged;
   final Function(ReportItem) onToggleBookmark;
   final Function(String id) onDelete;
@@ -13,6 +14,7 @@ class MyReportsPage extends StatelessWidget {
   const MyReportsPage({
     super.key,
     required this.reports,
+    this.userProfile = const {},
     required this.onStatusChanged,
     required this.onToggleBookmark,
     required this.onDelete,
@@ -69,16 +71,20 @@ class MyReportsPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Pusat Kendali Laporan Anda',
-                        style: TextStyle(
+                      Text(
+                        (userProfile['name']?.isNotEmpty ?? false)
+                            ? userProfile['name']!
+                            : 'Pusat Kendali Laporan Anda',
+                        style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14.5,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Pantau proses pencarian & konfirmasi pengembalian barang',
+                        (userProfile['nim']?.isNotEmpty ?? false)
+                            ? 'NIM: ${userProfile['nim']} ${(userProfile['prodi']?.isNotEmpty ?? false) ? "• ${userProfile['prodi']}" : ""}'
+                            : 'Pantau proses pencarian & konfirmasi pengembalian barang',
                         style: TextStyle(
                           fontSize: 12,
                           color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),

@@ -194,6 +194,7 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   List<ReportItem> _reports = [];
+  Map<String, String> _userProfile = {'name': '', 'nim': '', 'prodi': '', 'phone': ''};
   bool _isLoading = true;
 
   @override
@@ -205,10 +206,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   // Memuat data dari memori lokal HP (SharedPreferences)
   Future<void> _loadStoredData() async {
     final loaded = await StorageService.loadReports();
+    final profile = await StorageService.loadUserProfile();
     setState(() {
       _reports = loaded.isNotEmpty ? loaded : List.from(initialReportData);
+      _userProfile = profile;
       _isLoading = false;
     });
+  }
+
+  void _updateUserProfile(Map<String, String> profile) {
+    setState(() {
+      _userProfile = profile;
+    });
+    StorageService.saveUserProfile(profile);
   }
 
   void _saveToStorage() {
@@ -277,6 +287,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ),
       MyReportsPage(
         reports: _reports,
+        userProfile: _userProfile,
         onStatusChanged: _updateReportStatus,
         onToggleBookmark: _toggleBookmark,
         onDelete: _deleteReport,
@@ -288,11 +299,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ),
       AddReportPage(
         onAddReport: _addNewReport,
+        userProfile: _userProfile,
       ),
       AboutPage(
         isDarkMode: widget.isDarkMode,
         onToggleDarkMode: widget.onToggleDarkMode,
         onResetData: _resetData,
+        userProfile: _userProfile,
+        onSaveProfile: _updateUserProfile,
       ),
     ];
 

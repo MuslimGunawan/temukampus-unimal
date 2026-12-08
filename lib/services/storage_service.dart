@@ -6,6 +6,7 @@ import '../data/sample_data.dart';
 class StorageService {
   static const String _reportsKey = 'temukampus_reports_v1';
   static const String _darkModeKey = 'temukampus_dark_mode_v1';
+  static const String _profileKey = 'temukampus_profile_v1';
 
   // Memuat data laporan dari penyimpanan lokal HP / Web
   static Future<List<ReportItem>> loadReports() async {
@@ -60,6 +61,31 @@ class StorageService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_darkModeKey, isDark);
+    } catch (_) {}
+  }
+
+  // Pengaturan Biodata / Profil Mahasiswa Lokal (Auto-Fill Form)
+  static Future<Map<String, String>> loadUserProfile() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonStr = prefs.getString(_profileKey);
+      if (jsonStr != null && jsonStr.isNotEmpty) {
+        final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
+        return {
+          'name': decoded['name']?.toString() ?? '',
+          'nim': decoded['nim']?.toString() ?? '',
+          'prodi': decoded['prodi']?.toString() ?? '',
+          'phone': decoded['phone']?.toString() ?? '',
+        };
+      }
+    } catch (_) {}
+    return {'name': '', 'nim': '', 'prodi': '', 'phone': ''};
+  }
+
+  static Future<void> saveUserProfile(Map<String, String> profile) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_profileKey, jsonEncode(profile));
     } catch (_) {}
   }
 }

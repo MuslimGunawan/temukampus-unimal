@@ -581,6 +581,31 @@ class _DetailPageState extends State<DetailPage> {
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.share_rounded),
+            tooltip: 'Salin Info Laporan',
+            onPressed: () {
+              final statusLabel = _currentItem.type == ReportType.lost
+                  ? 'BARANG HILANG'
+                  : 'BARANG DITEMUKAN';
+              final summary =
+                  '[$statusLabel - TemuKampus UNIMAL]\n'
+                  'Barang: ${_currentItem.title}\n'
+                  'Lokasi: ${_currentItem.specificLocation} (${_currentItem.campus})\n'
+                  'Tanggal: ${_formatDateFull(_currentItem.date)}\n'
+                  'Pelapor: ${_currentItem.reporterName} (${_currentItem.maskedPhone})\n'
+                  'Keterangan: ${_currentItem.description}';
+              Clipboard.setData(ClipboardData(text: summary));
+              AppModal.showNotification(
+                context,
+                title: 'Info Laporan Disalin!',
+                message:
+                    'Ringkasan laporan "${_currentItem.title}" siap ditempel (paste) ke grup WhatsApp kelas atau angkatan.',
+                type: AppModalType.info,
+                buttonText: 'Siap',
+              );
+            },
+          ),
+          IconButton(
             icon: Icon(
               _currentItem.isBookmarked
                   ? Icons.bookmark_rounded
