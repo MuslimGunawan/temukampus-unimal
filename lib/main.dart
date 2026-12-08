@@ -1,15 +1,18 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'models/report_item.dart';
 import 'data/sample_data.dart';
 import 'services/storage_service.dart';
+import 'services/supabase_service.dart';
 import 'pages/home_page.dart';
 import 'pages/my_reports_page.dart';
 import 'pages/add_report_page.dart';
 import 'pages/account_page.dart';
 import 'widgets/iphone_preview_wrapper.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SupabaseService.initialize();
   runApp(const TemuKampusApp());
 }
 
@@ -170,12 +173,15 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
         ),
       ),
 
-      home: IPhonePreviewWrapper(
-        child: MainNavigationScreen(
-          isDarkMode: _themeMode == ThemeMode.dark,
-          onToggleDarkMode: _toggleTheme,
-        ),
+      home: MainNavigationScreen(
+        isDarkMode: _themeMode == ThemeMode.dark,
+        onToggleDarkMode: _toggleTheme,
       ),
+      builder: (context, child) {
+        return IPhonePreviewWrapper(
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }
@@ -199,19 +205,47 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   List<ReportItem> _reports = [];
   Map<String, String> _userProfile = {'name': '', 'nim': '', 'prodi': '', 'phone': ''};
   bool _isLoading = true;
+  StreamSubscription<List<ReportItem>>? _realtimeSub;
 
   @override
   void initState() {
     super.initState();
     _loadStoredData();
+    _subscribeRealtime();
   }
 
-  // Memuat data dari memori lokal HP (SharedPreferences)
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    super.dispose();
+  }
+
+  void _subscribeRealtime() {
+    final stream = SupabaseService.watchReports();
+    if (stream == null) return;
+    _realtimeSub = stream.listen(
+      (cloudReports) {
+        if (!mounted || cloudReports.isEmpty) return;
+        setState(() {
+          _reports = cloudReports;
+          _isLoading = false;
+        });
+        _saveToStorage();
+      },
+      onError: (_) {},
+    );
+  }
+
+  // Memuat data dari Supabase Cloud (atau fallback ke lokal SharedPreferences)
   Future<void> _loadStoredData() async {
-    final loaded = await StorageService.loadReports();
     final profile = await StorageService.loadUserProfile();
+    final cloudReports = await SupabaseService.fetchReports();
+    final localReports = await StorageService.loadReports();
+    if (!mounted) return;
     setState(() {
-      _reports = loaded.isNotEmpty ? loaded : List.from(initialReportData);
+      _reports = (cloudReports != null && cloudReports.isNotEmpty)
+          ? cloudReports
+          : (localReports.isNotEmpty ? localReports : List.from(initialReportData));
       _userProfile = profile;
       _isLoading = false;
     });
@@ -234,6 +268,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _currentIndex = 0; // Kembali ke feed beranda
     });
     _saveToStorage();
+    SupabaseService.upsertReport(newItem);
   }
 
   void _updateReportStatus(ReportItem updatedItem) {
@@ -244,16 +279,22 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       }
     });
     _saveToStorage();
+    SupabaseService.upsertReport(updatedItem);
   }
 
   void _toggleBookmark(ReportItem item) {
+    late bool newBookmarkState;
     setState(() {
       final index = _reports.indexWhere((r) => r.id == item.id);
       if (index != -1) {
         _reports[index].isBookmarked = !_reports[index].isBookmarked;
+        newBookmarkState = _reports[index].isBookmarked;
+      } else {
+        newBookmarkState = !item.isBookmarked;
       }
     });
     _saveToStorage();
+    SupabaseService.toggleLocalBookmark(item.id, newBookmarkState);
   }
 
   void _deleteReport(String id) {
@@ -261,6 +302,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       _reports.removeWhere((r) => r.id == id);
     });
     _saveToStorage();
+    SupabaseService.deleteReport(id);
   }
 
   void _resetData() async {

@@ -8,6 +8,5 @@ void main() {
     await tester.pumpWidget(const TemuKampusApp());
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('TemuKampus'), findsOneWidget);
-    expect(find.text('UNIMAL'), findsOneWidget);
   });
 }

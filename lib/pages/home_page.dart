@@ -472,97 +472,33 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 68,
+        toolbarHeight: 56,
         titleSpacing: 16,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(
-            height: 1,
-            thickness: 1,
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-          ),
-        ),
         title: Row(
           children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(13),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0D9488).withValues(alpha: 0.28),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(13),
-                child: Image.asset(
-                  'assets/images/logo.jpg',
-                  fit: BoxFit.cover,
-                ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/images/logo.jpg',
+                width: 32,
+                height: 32,
+                fit: BoxFit.cover,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      const Text(
-                        'TemuKampus',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 17.5,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF1E3A8A), Color(0xFF0D9488)],
-                          ),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'UNIMAL',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Sistem Informasi Barang Hilang & Temuan',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
+            const SizedBox(width: 10),
+            const Text(
+              'TemuKampus',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+                letterSpacing: -0.4,
               ),
             ),
           ],
         ),
         actions: [
           Container(
-            margin: const EdgeInsets.only(right: 14),
+            margin: const EdgeInsets.only(right: 16),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: isDark
@@ -577,14 +513,14 @@ class _HomePageState extends State<HomePage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 7,
-                  height: 7,
+                  width: 6.5,
+                  height: 6.5,
                   decoration: const BoxDecoration(
                     color: Color(0xFF10B981),
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 5),
                 Text(
                   '${widget.reports.where((i) => !i.isResolved).length} Aktif',
                   style: TextStyle(
@@ -606,11 +542,11 @@ class _HomePageState extends State<HomePage> {
           child: Column(
         children: [
           // =================================================================
-          // 1. HERO SUMMARY CARD MODERN (TERINSPIRASI REFERENSI 1 & 4)
+          // 1. HERO SUMMARY STRIP MINIMALIS
           // =================================================================
           Container(
-            margin: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: isDark
@@ -619,12 +555,12 @@ class _HomePageState extends State<HomePage> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF0D9488).withValues(alpha: isDark ? 0.35 : 0.25),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
+                  color: const Color(0xFF0D9488).withValues(alpha: isDark ? 0.30 : 0.18),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
@@ -632,31 +568,31 @@ class _HomePageState extends State<HomePage> {
               children: [
                 Expanded(
                   child: _buildHeroMetric(
-                    label: 'Total Laporan',
+                    label: 'Total',
                     value: '$totalReports',
                     icon: Icons.inventory_2_rounded,
                   ),
                 ),
                 Container(
                   width: 1,
-                  height: 36,
+                  height: 24,
                   color: Colors.white.withValues(alpha: 0.22),
                 ),
                 Expanded(
                   child: _buildHeroMetric(
-                    label: 'Masih Dicari',
+                    label: 'Dicari',
                     value: '$lostCount',
                     icon: Icons.search_rounded,
                   ),
                 ),
                 Container(
                   width: 1,
-                  height: 36,
+                  height: 24,
                   color: Colors.white.withValues(alpha: 0.22),
                 ),
                 Expanded(
                   child: _buildHeroMetric(
-                    label: 'Sudah Kembali',
+                    label: 'Kembali',
                     value: '$resolvedCount',
                     icon: Icons.verified_rounded,
                   ),
@@ -947,34 +883,25 @@ class _HomePageState extends State<HomePage> {
     required String value,
     required IconData icon,
   }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: 17, color: Colors.white),
-        ),
-        const SizedBox(height: 6),
+        Icon(icon, size: 15, color: Colors.white.withValues(alpha: 0.85)),
+        const SizedBox(width: 6),
         Text(
           value,
           style: const TextStyle(
-            fontSize: 18,
+            fontSize: 16,
             fontWeight: FontWeight.w800,
             color: Colors.white,
-            height: 1.0,
           ),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(width: 4),
         Text(
           label,
-          textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 10.5,
-            color: Colors.white.withValues(alpha: 0.85),
+            fontSize: 11,
+            color: Colors.white.withValues(alpha: 0.82),
             fontWeight: FontWeight.w500,
           ),
         ),
