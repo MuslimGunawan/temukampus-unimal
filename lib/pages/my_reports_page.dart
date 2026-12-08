@@ -240,7 +240,7 @@ class MyReportsPage extends StatelessWidget {
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 94),
                     itemCount: myReports.length,
                     itemBuilder: (context, index) {
                       final item = myReports[index];

@@ -677,13 +677,21 @@ class _DetailPageState extends State<DetailPage> {
               _buildPlaceholderHeader(typeColor, isDark),
 
             // ===============================================================
-            // 2. KONTEN DETAIL BARANG
+            // 2. KONTEN DETAIL BARANG (OVERLAPPING ROUNDED SHEET KEKINIAN)
             // ===============================================================
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            Transform.translate(
+              offset: const Offset(0, -22),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                ),
+                padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                   // BANNER PERINGATAN LAPORAN MENCURIGAKAN (JIKA DI-FLAG)
                   if (_currentItem.isFlagged)
                     Container(
@@ -1158,6 +1166,7 @@ class _DetailPageState extends State<DetailPage> {
                   const SizedBox(height: 24),
                 ],
               ),
+            ),
             ),
           ],
         ),

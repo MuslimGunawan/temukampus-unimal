@@ -544,26 +544,27 @@ class _HomePageState extends State<HomePage> {
           child: Column(
         children: [
           // =================================================================
-          // 1. HERO SUMMARY CARD MINIMALIS (ALA REFERENSI NEOBANK / FINTECH)
+          // 1. HERO DASHBOARD CARD + QUICK ACTIONS (GAYA FINTECH KEKINIAN)
           // =================================================================
           Container(
             margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF171921) : Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: isDark
-                    ? const Color(0xFF262A36)
-                    : const Color(0xFFE8ECF2),
+              gradient: LinearGradient(
+                colors: isDark
+                    ? [const Color(0xFF0F172A), const Color(0xFF1E3A8A), const Color(0xFF0F766E)]
+                    : [const Color(0xFF0F172A), const Color(0xFF1E3A8A), const Color(0xFF0D9488)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              gradient: isDark
-                  ? const LinearGradient(
-                      colors: [Color(0xFF171921), Color(0xFF1E293B)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    )
-                  : null,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF1E3A8A).withValues(alpha: isDark ? 0.35 : 0.24),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -575,68 +576,70 @@ class _HomePageState extends State<HomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ringkasan Kampus',
+                          'Statistik Kampus',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
-                            color: isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B),
+                            color: Colors.white.withValues(alpha: 0.72),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '$totalReports Laporan',
-                          style: TextStyle(
-                            fontSize: 23,
+                          style: const TextStyle(
+                            fontSize: 24,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.5,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color: Colors.white,
                           ),
                         ),
                       ],
                     ),
                     Row(
                       children: [
-                        _buildMiniStatPill(
-                          '$lostCount Dicari',
-                          const Color(0xFFEF4444),
-                          isDark,
-                        ),
+                        _buildGlassStatBadge('$lostCount Dicari', const Color(0xFFFCA5A5)),
                         const SizedBox(width: 6),
-                        _buildMiniStatPill(
-                          '$resolvedCount Kembali',
-                          const Color(0xFF10B981),
-                          isDark,
-                        ),
+                        _buildGlassStatBadge('$resolvedCount Kembali', const Color(0xFF6EE7B7)),
                       ],
                     ),
                   ],
                 ),
-                if (widget.onOpenAddReport != null) ...[
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor:
-                          isDark ? Colors.white : const Color(0xFF0F172A),
-                      foregroundColor:
-                          isDark ? const Color(0xFF0F172A) : Colors.white,
-                      minimumSize: const Size.fromHeight(42),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _buildQuickActionCircle(
+                      icon: Icons.add_rounded,
+                      label: 'Lapor',
+                      isActive: false,
+                      onTap: widget.onOpenAddReport ?? () {},
                     ),
-                    onPressed: widget.onOpenAddReport,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text(
-                      'Buat Laporan Baru',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
+                    _buildQuickActionCircle(
+                      icon: Icons.search_rounded,
+                      label: 'Hilang',
+                      isActive: _selectedTypeIndex == 1,
+                      onTap: () => setState(() {
+                        _selectedTypeIndex = _selectedTypeIndex == 1 ? 0 : 1;
+                      }),
                     ),
-                  ),
-                ],
+                    _buildQuickActionCircle(
+                      icon: Icons.pan_tool_outlined,
+                      label: 'Temuan',
+                      isActive: _selectedTypeIndex == 2,
+                      onTap: () => setState(() {
+                        _selectedTypeIndex = _selectedTypeIndex == 2 ? 0 : 2;
+                      }),
+                    ),
+                    _buildQuickActionCircle(
+                      icon: Icons.bookmark_rounded,
+                      label: 'Favorit',
+                      isActive: _selectedTypeIndex == 3,
+                      onTap: () => setState(() {
+                        _selectedTypeIndex = _selectedTypeIndex == 3 ? 0 : 3;
+                      }),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -821,7 +824,7 @@ class _HomePageState extends State<HomePage> {
                         final crossAxisCount =
                             constraints.maxWidth >= 1000 ? 3 : 2;
                         return GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 94),
                           gridDelegate:
                               SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: crossAxisCount,
@@ -855,7 +858,7 @@ class _HomePageState extends State<HomePage> {
                       }
 
                       return ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 94),
                         itemCount: list.length,
                         itemBuilder: (context, index) {
                           final item = list[index];
@@ -918,20 +921,64 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildMiniStatPill(String text, Color color, bool isDark) {
+  Widget _buildGlassStatBadge(String text, Color textColor) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.18 : 0.10),
+        color: Colors.white.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
       ),
       child: Text(
         text,
         style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.bold,
-          color: color,
+          color: textColor,
         ),
+      ),
+    );
+  }
+
+  Widget _buildQuickActionCircle({
+    required IconData icon,
+    required String label,
+    required bool isActive,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: isActive
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: isActive ? 1.0 : 0.22),
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 22,
+              color: isActive ? const Color(0xFF1E3A8A) : Colors.white,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+              color: Colors.white.withValues(alpha: isActive ? 1.0 : 0.88),
+            ),
+          ),
+        ],
       ),
     );
   }
