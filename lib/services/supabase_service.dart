@@ -35,6 +35,121 @@ class SupabaseService {
     }
   }
 
+  static User? get currentUser => _client?.auth.currentUser;
+
+  static Stream<AuthState>? get authStateChanges =>
+      _client?.auth.onAuthStateChange;
+
+  static Future<String?> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final client = _client;
+    if (client == null) return 'Koneksi server belum siap.';
+    try {
+      await client.auth.signInWithPassword(
+        email: email.trim(),
+        password: password,
+      );
+      return null;
+    } on AuthException catch (e) {
+      if (e.message.toLowerCase().contains('invalid login')) {
+        return 'Email atau password salah.';
+      }
+      if (e.message.toLowerCase().contains('email not confirmed')) {
+        return 'Email belum dikonfirmasi. Cek kotak masuk / folder spam email Anda.';
+      }
+      return e.message;
+    } catch (_) {
+      return 'Gagal masuk. Periksa koneksi internet Anda.';
+    }
+  }
+
+  static Future<({String? error, bool needsConfirm})> signUpWithEmail({
+    required String email,
+    required String password,
+    required String name,
+    required String nim,
+    required String prodi,
+    required String phone,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      return (error: 'Koneksi server belum siap.', needsConfirm: false);
+    }
+    try {
+      final res = await client.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: {
+          'name': name.trim(),
+          'nim': nim.trim(),
+          'prodi': prodi.trim(),
+          'phone': phone.trim(),
+        },
+      );
+      final user = res.user;
+      if (user != null) {
+        await client.from('profiles').upsert({
+          'nim': nim.trim(),
+          'user_id': user.id,
+          'email': email.trim(),
+          'name': name.trim(),
+          'prodi': prodi.trim(),
+          'phone': phone.trim(),
+          'updated_at': DateTime.now().toIso8601String(),
+        });
+      }
+      return (error: null, needsConfirm: res.session == null);
+    } on AuthException catch (e) {
+      if (e.message.toLowerCase().contains('already registered')) {
+        return (error: 'Email ini sudah terdaftar. Silakan masuk.', needsConfirm: false);
+      }
+      return (error: e.message, needsConfirm: false);
+    } catch (_) {
+      return (error: 'Gagal mendaftar. Periksa koneksi internet Anda.', needsConfirm: false);
+    }
+  }
+
+  static Future<void> signOut() async {
+    try {
+      await _client?.auth.signOut();
+    } catch (_) {}
+  }
+
+  static Future<Map<String, String>?> fetchCurrentUserProfile() async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return null;
+    try {
+      final row = await client
+          .from('profiles')
+          .select()
+          .eq('user_id', user.id)
+          .maybeSingle();
+      if (row != null) {
+        return {
+          'nim': row['nim']?.toString() ?? '',
+          'name': row['name']?.toString() ?? '',
+          'prodi': row['prodi']?.toString() ?? '',
+          'phone': row['phone']?.toString() ?? '',
+          'email': row['email']?.toString() ?? (user.email ?? ''),
+        };
+      }
+      final meta = user.userMetadata;
+      if (meta != null && (meta['name']?.toString().isNotEmpty ?? false)) {
+        return {
+          'nim': meta['nim']?.toString() ?? '',
+          'name': meta['name']?.toString() ?? '',
+          'prodi': meta['prodi']?.toString() ?? '',
+          'phone': meta['phone']?.toString() ?? '',
+          'email': user.email ?? '',
+        };
+      }
+    } catch (_) {}
+    return null;
+  }
+
   static IconData _iconFromCategory(String cat) {
     switch (cat) {
       case 'Dokumen & Kartu':
@@ -93,7 +208,10 @@ class SupabaseService {
     final id = row['id'] as String;
     final category = row['category'] as String? ?? 'Lainnya';
     final repNim = (row['reporter_nim'] as String? ?? '').trim();
+    final rowUserId = row['user_id']?.toString() ?? '';
+    final uid = currentUser?.id ?? '';
     final isMine = myIds.contains(id) ||
+        (uid.isNotEmpty && rowUserId == uid) ||
         (currentNim.isNotEmpty && repNim.isNotEmpty && repNim == currentNim);
 
     return ReportItem(
@@ -140,6 +258,7 @@ class SupabaseService {
       'description': item.description,
       'reporter_name': item.reporterName,
       'reporter_nim': item.reporterNim,
+      if (currentUser?.id != null) 'user_id': currentUser!.id,
       'contact_phone': item.contactPhone,
       'secret_pin': item.secretPin,
       'image_url': item.imageUrl,

@@ -7,6 +7,8 @@ import 'pages/home_page.dart';
 import 'pages/my_reports_page.dart';
 import 'pages/add_report_page.dart';
 import 'pages/account_page.dart';
+import 'pages/splash_page.dart';
+import 'pages/auth_page.dart';
 import 'widgets/iphone_preview_wrapper.dart';
 
 Future<void> main() async {
@@ -24,6 +26,7 @@ class TemuKampusApp extends StatefulWidget {
 
 class _TemuKampusAppState extends State<TemuKampusApp> {
   ThemeMode _themeMode = ThemeMode.light;
+  bool _splashDone = false;
 
   @override
   void initState() {
@@ -172,9 +175,30 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
         ),
       ),
 
-      home: MainNavigationScreen(
-        isDarkMode: _themeMode == ThemeMode.dark,
-        onToggleDarkMode: _toggleTheme,
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 420),
+        child: !_splashDone
+            ? SplashPage(
+                key: const ValueKey('splash'),
+                onFinished: () => setState(() => _splashDone = true),
+              )
+            : (SupabaseService.currentUser == null
+                ? AuthPage(
+                    key: const ValueKey('auth'),
+                    onAuthenticated: () => setState(() {}),
+                  )
+                : MainNavigationScreen(
+                    key: const ValueKey('main'),
+                    isDarkMode: _themeMode == ThemeMode.dark,
+                    onToggleDarkMode: _toggleTheme,
+                    onLogout: () async {
+                      await SupabaseService.signOut();
+                      await StorageService.saveUserProfile(
+                        {'name': '', 'nim': '', 'prodi': '', 'phone': ''},
+                      );
+                      if (mounted) setState(() {});
+                    },
+                  )),
       ),
       builder: (context, child) {
         return IPhonePreviewWrapper(
@@ -188,11 +212,13 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
 class MainNavigationScreen extends StatefulWidget {
   final bool isDarkMode;
   final Function(bool) onToggleDarkMode;
+  final Future<void> Function()? onLogout;
 
   const MainNavigationScreen({
     super.key,
     required this.isDarkMode,
     required this.onToggleDarkMode,
+    this.onLogout,
   });
 
   @override
@@ -238,14 +264,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   // Memuat data dari Supabase Cloud (tanpa data dummy bawaan)
   Future<void> _loadStoredData() async {
     var profile = await StorageService.loadUserProfile();
-    final currentNim = (profile['nim'] ?? '').trim();
-    if (currentNim.isNotEmpty) {
-      final cloudProfile = await SupabaseService.fetchProfileByNim(currentNim);
-      if (cloudProfile != null) {
-        profile = cloudProfile;
-        await StorageService.saveUserProfile(profile);
-      }
+    final cloudProfile = await SupabaseService.fetchCurrentUserProfile();
+    if (cloudProfile != null) {
+      profile = cloudProfile;
+      await StorageService.saveUserProfile(profile);
     }
+    final currentNim = (profile['nim'] ?? '').trim();
     final cloudReports = await SupabaseService.fetchReports(currentNim: currentNim);
     final localReports = await StorageService.loadReports();
     if (!mounted) return;
@@ -379,6 +403,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         userProfile: _userProfile,
         onSaveProfile: _updateUserProfile,
         myReportsCount: _reports.where((r) => r.isMyReport).length,
+        onLogout: widget.onLogout,
       ),
     ];
 

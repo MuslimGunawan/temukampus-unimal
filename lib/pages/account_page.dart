@@ -9,6 +9,7 @@ class AccountPage extends StatelessWidget {
   final Map<String, String> userProfile;
   final Function(Map<String, String>)? onSaveProfile;
   final int myReportsCount;
+  final Future<void> Function()? onLogout;
 
   const AccountPage({
     super.key,
@@ -18,6 +19,7 @@ class AccountPage extends StatelessWidget {
     this.userProfile = const {},
     this.onSaveProfile,
     this.myReportsCount = 0,
+    this.onLogout,
   });
 
   bool get _isProfileComplete =>
@@ -794,6 +796,54 @@ class AccountPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onLogout != null) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      foregroundColor: const Color(0xFFEF4444),
+                      side: const BorderSide(color: Color(0xFFEF4444)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          icon: const Icon(Icons.logout_rounded,
+                              color: Color(0xFFEF4444), size: 32),
+                          title: const Text('Keluar dari Akun?'),
+                          content: const Text(
+                            'Anda dapat masuk kembali kapan saja menggunakan email dan password Anda.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('Batal'),
+                            ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFFEF4444)),
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                onLogout!();
+                              },
+                              child: const Text('Ya, Keluar'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    label: const Text(
+                      'Keluar Akun (Logout)',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
