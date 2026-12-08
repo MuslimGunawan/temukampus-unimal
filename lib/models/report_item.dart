@@ -12,6 +12,7 @@ class ReportItem {
   final DateTime date;
   final String description;
   final String reporterName;
+  final String reporterNim;
   final String contactPhone;
   final String secretPin;
   final IconData icon;
@@ -22,6 +23,10 @@ class ReportItem {
   bool isBookmarked;
   bool isFlagged;
   String? flagReason;
+  double? handoverLat;
+  double? handoverLng;
+  String? handoverZone;
+  DateTime? handoverAt;
 
   ReportItem({
     required this.id,
@@ -33,6 +38,7 @@ class ReportItem {
     required this.date,
     required this.description,
     required this.reporterName,
+    this.reporterNim = '',
     required this.contactPhone,
     required this.secretPin,
     required this.icon,
@@ -43,6 +49,10 @@ class ReportItem {
     this.isBookmarked = false,
     this.isFlagged = false,
     this.flagReason,
+    this.handoverLat,
+    this.handoverLng,
+    this.handoverZone,
+    this.handoverAt,
   });
 
   String get typeLabel => type == ReportType.lost ? 'HILANG' : 'DITEMUKAN';
@@ -99,6 +109,7 @@ class ReportItem {
       'date': date.toIso8601String(),
       'description': description,
       'reporterName': reporterName,
+      'reporterNim': reporterNim,
       'contactPhone': contactPhone,
       'secretPin': secretPin,
       'imageUrl': imageUrl,
@@ -108,12 +119,17 @@ class ReportItem {
       'isBookmarked': isBookmarked,
       'isFlagged': isFlagged,
       'flagReason': flagReason,
+      'handoverLat': handoverLat,
+      'handoverLng': handoverLng,
+      'handoverZone': handoverZone,
+      'handoverAt': handoverAt?.toIso8601String(),
     };
   }
 
   factory ReportItem.fromJson(Map<String, dynamic> json) {
     final cat = json['category'] as String? ?? 'Lain-lain';
     final resDateStr = json['resolvedAt'] as String?;
+    final handoverAtStr = json['handoverAt'] as String?;
 
     return ReportItem(
       id: json['id'] as String,
@@ -125,8 +141,9 @@ class ReportItem {
       date: DateTime.parse(json['date'] as String),
       description: json['description'] as String,
       reporterName: json['reporterName'] as String,
+      reporterNim: json['reporterNim'] as String? ?? '',
       contactPhone: json['contactPhone'] as String,
-      secretPin: json['secretPin'] as String? ?? '1234',
+      secretPin: json['secretPin'] as String? ?? '',
       icon: getCategoryIcon(cat),
       imageUrl: json['imageUrl'] as String?,
       isResolved: json['isResolved'] as bool? ?? false,
@@ -135,6 +152,10 @@ class ReportItem {
       isBookmarked: json['isBookmarked'] as bool? ?? false,
       isFlagged: json['isFlagged'] as bool? ?? false,
       flagReason: json['flagReason'] as String?,
+      handoverLat: (json['handoverLat'] as num?)?.toDouble(),
+      handoverLng: (json['handoverLng'] as num?)?.toDouble(),
+      handoverZone: json['handoverZone'] as String?,
+      handoverAt: handoverAtStr != null ? DateTime.tryParse(handoverAtStr) : null,
     );
   }
 }

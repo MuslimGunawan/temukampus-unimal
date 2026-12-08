@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/report_item.dart';
-import '../data/sample_data.dart';
 
 class StorageService {
   static const String _reportsKey = 'temukampus_reports_v1';
@@ -23,8 +22,7 @@ class StorageService {
     } catch (_) {
       // Fallback jika SharedPreferences belum terpasang atau saat hot restart web
     }
-    // Jika belum ada data lokal atau fallback, gunakan data awal UNIMAL
-    return List.from(initialReportData);
+    return [];
   }
 
   // Menyimpan seluruh daftar laporan ke memori HP / Web
@@ -38,13 +36,13 @@ class StorageService {
     }
   }
 
-  // Reset data ke kondisi sampel bawaan kampus
+  // Reset data lokal ke kosong
   static Future<List<ReportItem>> resetReports() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_reportsKey);
     } catch (_) {}
-    return List.from(initialReportData);
+    return [];
   }
 
   // Pengaturan Dark Mode

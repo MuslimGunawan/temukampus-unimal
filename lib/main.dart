@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'models/report_item.dart';
-import 'data/sample_data.dart';
 import 'services/storage_service.dart';
 import 'services/supabase_service.dart';
 import 'pages/home_page.dart';
@@ -221,11 +220,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   void _subscribeRealtime() {
-    final stream = SupabaseService.watchReports();
+    final stream = SupabaseService.watchReports(() => _userProfile['nim'] ?? '');
     if (stream == null) return;
     _realtimeSub = stream.listen(
       (cloudReports) {
-        if (!mounted || cloudReports.isEmpty) return;
+        if (!mounted) return;
         setState(() {
           _reports = cloudReports;
           _isLoading = false;
@@ -236,26 +235,39 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  // Memuat data dari Supabase Cloud (atau fallback ke lokal SharedPreferences)
+  // Memuat data dari Supabase Cloud (tanpa data dummy bawaan)
   Future<void> _loadStoredData() async {
-    final profile = await StorageService.loadUserProfile();
-    final cloudReports = await SupabaseService.fetchReports();
+    var profile = await StorageService.loadUserProfile();
+    final currentNim = (profile['nim'] ?? '').trim();
+    if (currentNim.isNotEmpty) {
+      final cloudProfile = await SupabaseService.fetchProfileByNim(currentNim);
+      if (cloudProfile != null) {
+        profile = cloudProfile;
+        await StorageService.saveUserProfile(profile);
+      }
+    }
+    final cloudReports = await SupabaseService.fetchReports(currentNim: currentNim);
     final localReports = await StorageService.loadReports();
     if (!mounted) return;
     setState(() {
-      _reports = (cloudReports != null && cloudReports.isNotEmpty)
-          ? cloudReports
-          : (localReports.isNotEmpty ? localReports : List.from(initialReportData));
+      _reports = cloudReports ?? localReports;
       _userProfile = profile;
       _isLoading = false;
     });
   }
 
   void _updateUserProfile(Map<String, String> profile) {
+    final nim = (profile['nim'] ?? '').trim();
     setState(() {
       _userProfile = profile;
+      for (final r in _reports) {
+        if (nim.isNotEmpty && r.reporterNim.trim() == nim) {
+          r.isMyReport = true;
+        }
+      }
     });
     StorageService.saveUserProfile(profile);
+    SupabaseService.upsertProfile(profile);
   }
 
   void _saveToStorage() {

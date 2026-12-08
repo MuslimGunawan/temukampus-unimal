@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/report_item.dart';
 import '../widgets/app_modal.dart';
@@ -29,6 +30,7 @@ class DetailPage extends StatefulWidget {
 
 class _DetailPageState extends State<DetailPage> {
   late ReportItem _currentItem;
+  bool _isCheckingIn = false;
 
   @override
   void initState() {
@@ -296,6 +298,128 @@ class _DetailPageState extends State<DetailPage> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _performGpsHandoverCheckIn() async {
+    setState(() => _isCheckingIn = true);
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          AppModal.showNotification(
+            context,
+            title: 'GPS Belum Aktif',
+            message: 'Aktifkan layanan lokasi (GPS) di perangkat Anda terlebih dahulu.',
+            type: AppModalType.warning,
+          );
+        }
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (mounted) {
+          AppModal.showNotification(
+            context,
+            title: 'Izin Lokasi Ditolak',
+            message: 'Berikan izin akses lokasi pada browser/aplikasi untuk verifikasi zona aman kampus.',
+            type: AppModalType.warning,
+          );
+        }
+        return;
+      }
+
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+
+      // Koordinat referensi 3 Kampus UNIMAL (Lhokseumawe / Aceh Utara)
+      final campuses = [
+        {'name': 'Kampus Bukit Indah', 'lat': 5.2015, 'lng': 97.0642, 'radius': 1800.0},
+        {'name': 'Kampus Reuleuet', 'lat': 5.2225, 'lng': 96.9765, 'radius': 1800.0},
+        {'name': 'Kampus Cunda', 'lat': 5.1768, 'lng': 97.1335, 'radius': 1200.0},
+      ];
+
+      String? matchedCampus;
+      for (final c in campuses) {
+        final dist = Geolocator.distanceBetween(
+          pos.latitude,
+          pos.longitude,
+          c['lat'] as double,
+          c['lng'] as double,
+        );
+        if (dist <= (c['radius'] as double)) {
+          matchedCampus = c['name'] as String;
+          break;
+        }
+      }
+
+      final isSafe = matchedCampus != null;
+      final zoneText = isSafe
+          ? 'Dalam Zona Aman UNIMAL ($matchedCampus)'
+          : 'Di Luar Area Kampus UNIMAL (Waspada!)';
+
+      if (!mounted) return;
+      setState(() {
+        _currentItem.handoverLat = pos.latitude;
+        _currentItem.handoverLng = pos.longitude;
+        _currentItem.handoverZone = zoneText;
+        _currentItem.handoverAt = DateTime.now();
+      });
+      widget.onStatusChanged(_currentItem);
+
+      await AppModal.showNotification(
+        context,
+        title: isSafe ? 'Zona Aman Terverifikasi' : 'Peringatan: Di Luar Kampus!',
+        message: isSafe
+            ? 'Lokasi Anda terdeteksi berada di $matchedCampus (${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}). Anda dapat membagikan titik ini ke teman sebelum serah terima.'
+            : 'Koordinat Anda (${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}) terdeteksi di luar area kampus UNIMAL. Selalu ajak teman dan utamakan ketemu di Pos Satpam kampus!',
+        type: isSafe ? AppModalType.success : AppModalType.warning,
+      );
+    } catch (_) {
+      if (mounted) {
+        AppModal.showNotification(
+          context,
+          title: 'Gagal Membaca GPS',
+          message: 'Pastikan izin lokasi browser/perangkat aktif dan coba lagi.',
+          type: AppModalType.warning,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isCheckingIn = false);
+      }
+    }
+  }
+
+  void _shareSafetyLocation() {
+    final lat = _currentItem.handoverLat;
+    final lng = _currentItem.handoverLng;
+    final mapsLink = (lat != null && lng != null)
+        ? 'https://maps.google.com/?q=$lat,$lng'
+        : 'Lokasi belum di-check-in';
+    final safetyText =
+        '[INFO KEAMANAN SERAH TERIMA - TemuKampus UNIMAL]\n'
+        'Saya sedang melakukan serah terima barang: "${_currentItem.title}"\n'
+        'Pihak yang ditemui: ${_currentItem.reporterName} (${_currentItem.maskedPhone})\n'
+        'Status Zona: ${_currentItem.handoverZone ?? "Belum Check-in"}\n'
+        'Titik Lokasi GPS: $mapsLink';
+    Clipboard.setData(ClipboardData(text: safetyText));
+    AppModal.showNotification(
+      context,
+      title: 'Link Keamanan Disalin!',
+      message:
+          'Koordinat GPS & identitas lawan bicara siap ditempel ke WhatsApp teman/keluarga agar mereka dapat memantau pertemuan Anda.',
+      type: AppModalType.info,
+      buttonText: 'Siap',
     );
   }
 
@@ -1023,7 +1147,134 @@ class _DetailPageState extends State<DetailPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
+
+                  // CARD 4: SERAH TERIMA AMAN (GPS CHECK-IN & SAFETY SHARE)
+                  if (!isResolved) ...[
+                    _buildSectionHeader(
+                      'Serah Terima Aman (GPS Check-in)',
+                      Icons.my_location_rounded,
+                      isDark,
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_currentItem.handoverZone != null) ...[
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
+                                    ? const Color(0xFFDCFCE7)
+                                    : const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _currentItem.handoverZone!.contains('Dalam Zona Aman')
+                                        ? Icons.verified_user_rounded
+                                        : Icons.warning_amber_rounded,
+                                    size: 18,
+                                    color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
+                                        ? const Color(0xFF15803D)
+                                        : const Color(0xFFB91C1C),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '${_currentItem.handoverZone!}\n(${_currentItem.handoverLat?.toStringAsFixed(5)}, ${_currentItem.handoverLng?.toStringAsFixed(5)})',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
+                                            ? const Color(0xFF166534)
+                                            : const Color(0xFF991B1B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ] else ...[
+                            Text(
+                              'Verifikasi posisi Anda di zona aman kampus UNIMAL & bagikan titik GPS ke teman sebelum bertemu.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0D9488),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(vertical: 11),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: _isCheckingIn ? null : _performGpsHandoverCheckIn,
+                                  icon: _isCheckingIn
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(Icons.gps_fixed_rounded, size: 16),
+                                  label: Text(
+                                    _isCheckingIn ? 'Mengecek...' : 'Check-in GPS',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(vertical: 11),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: _shareSafetyLocation,
+                                  icon: const Icon(Icons.share_location_rounded, size: 16),
+                                  label: const Text(
+                                    'Bagikan ke Teman',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                  ] else
+                    const SizedBox(height: 24),
 
                   // =========================================================
                   // 4. ACTION BAR / POV LOGIC
@@ -1197,7 +1448,134 @@ class _DetailPageState extends State<DetailPage> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
+
+                  // CARD 4: SERAH TERIMA AMAN (GPS CHECK-IN & SAFETY SHARE)
+                  if (!isResolved) ...[
+                    _buildSectionHeader(
+                      'Serah Terima Aman (GPS Check-in)',
+                      Icons.my_location_rounded,
+                      isDark,
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_currentItem.handoverZone != null) ...[
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
+                                    ? const Color(0xFFDCFCE7)
+                                    : const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _currentItem.handoverZone!.contains('Dalam Zona Aman')
+                                        ? Icons.verified_user_rounded
+                                        : Icons.warning_amber_rounded,
+                                    size: 18,
+                                    color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
+                                        ? const Color(0xFF15803D)
+                                        : const Color(0xFFB91C1C),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '${_currentItem.handoverZone!}\n(${_currentItem.handoverLat?.toStringAsFixed(5)}, ${_currentItem.handoverLng?.toStringAsFixed(5)})',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
+                                            ? const Color(0xFF166534)
+                                            : const Color(0xFF991B1B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ] else ...[
+                            Text(
+                              'Verifikasi posisi Anda di zona aman kampus UNIMAL & bagikan titik GPS ke teman sebelum bertemu.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0D9488),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(vertical: 11),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: _isCheckingIn ? null : _performGpsHandoverCheckIn,
+                                  icon: _isCheckingIn
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(Icons.gps_fixed_rounded, size: 16),
+                                  label: Text(
+                                    _isCheckingIn ? 'Mengecek...' : 'Check-in GPS',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(vertical: 11),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: _shareSafetyLocation,
+                                  icon: const Icon(Icons.share_location_rounded, size: 16),
+                                  label: const Text(
+                                    'Bagikan ke Teman',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                  ] else
+                    const SizedBox(height: 24),
                 ],
               ),
             ),

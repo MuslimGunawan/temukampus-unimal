@@ -169,6 +169,7 @@ class _AddReportPageState extends State<AddReportPage> {
         date: _selectedDate,
         description: _descriptionController.text.trim(),
         reporterName: _nameController.text.trim(),
+        reporterNim: existing?.reporterNim ?? (widget.userProfile?['nim']?.trim() ?? ''),
         contactPhone: _phoneController.text.trim(),
         secretPin: _pinController.text.trim(),
         icon: _getCategoryIcon(_selectedCategory),

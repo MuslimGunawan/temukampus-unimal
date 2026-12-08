@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/report_item.dart';
 
-/// Layanan sinkronisasi real-time laporan barang hilang/temuan ke Supabase Cloud.
+/// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
@@ -23,7 +23,6 @@ class SupabaseService {
       );
       _initialized = true;
     } catch (_) {
-      // Jika sudah terinisialisasi atau mode test offline
       _initialized = true;
     }
   }
@@ -89,9 +88,14 @@ class SupabaseService {
     Map<String, dynamic> row,
     Set<String> myIds,
     Set<String> bookmarkIds,
+    String currentNim,
   ) {
     final id = row['id'] as String;
     final category = row['category'] as String? ?? 'Lainnya';
+    final repNim = (row['reporter_nim'] as String? ?? '').trim();
+    final isMine = myIds.contains(id) ||
+        (currentNim.isNotEmpty && repNim.isNotEmpty && repNim == currentNim);
+
     return ReportItem(
       id: id,
       title: row['title'] as String? ?? '',
@@ -102,6 +106,7 @@ class SupabaseService {
       date: DateTime.tryParse(row['date']?.toString() ?? '') ?? DateTime.now(),
       description: row['description'] as String? ?? '',
       reporterName: row['reporter_name'] as String? ?? '',
+      reporterNim: repNim,
       contactPhone: row['contact_phone'] as String? ?? '',
       secretPin: row['secret_pin'] as String? ?? '',
       icon: _iconFromCategory(category),
@@ -110,10 +115,16 @@ class SupabaseService {
       resolvedAt: row['resolved_at'] != null
           ? DateTime.tryParse(row['resolved_at'].toString())
           : null,
-      isMyReport: myIds.contains(id),
+      isMyReport: isMine,
       isBookmarked: bookmarkIds.contains(id),
       isFlagged: row['is_flagged'] as bool? ?? false,
       flagReason: row['flag_reason'] as String?,
+      handoverLat: (row['handover_lat'] as num?)?.toDouble(),
+      handoverLng: (row['handover_lng'] as num?)?.toDouble(),
+      handoverZone: row['handover_zone'] as String?,
+      handoverAt: row['handover_at'] != null
+          ? DateTime.tryParse(row['handover_at'].toString())
+          : null,
     );
   }
 
@@ -128,6 +139,7 @@ class SupabaseService {
       'date': item.date.toIso8601String(),
       'description': item.description,
       'reporter_name': item.reporterName,
+      'reporter_nim': item.reporterNim,
       'contact_phone': item.contactPhone,
       'secret_pin': item.secretPin,
       'image_url': item.imageUrl,
@@ -135,11 +147,15 @@ class SupabaseService {
       'resolved_at': item.resolvedAt?.toIso8601String(),
       'is_flagged': item.isFlagged,
       'flag_reason': item.flagReason,
+      'handover_lat': item.handoverLat,
+      'handover_lng': item.handoverLng,
+      'handover_zone': item.handoverZone,
+      'handover_at': item.handoverAt?.toIso8601String(),
     };
   }
 
   /// Ambil semua laporan dari Supabase (diurutkan terbaru).
-  static Future<List<ReportItem>?> fetchReports() async {
+  static Future<List<ReportItem>?> fetchReports({String currentNim = ''}) async {
     final client = _client;
     if (client == null) return null;
     try {
@@ -150,7 +166,8 @@ class SupabaseService {
       final myIds = await _loadLocalSet(_myIdsKey);
       final bookmarkIds = await _loadLocalSet(_bookmarksKey);
       return (rows as List)
-          .map((r) => _fromRow(r as Map<String, dynamic>, myIds, bookmarkIds))
+          .map((r) => _fromRow(
+              r as Map<String, dynamic>, myIds, bookmarkIds, currentNim.trim()))
           .toList();
     } catch (_) {
       return null;
@@ -158,7 +175,7 @@ class SupabaseService {
   }
 
   /// Stream real-time perubahan tabel `reports` agar HP A & HP B langsung sinkron.
-  static Stream<List<ReportItem>>? watchReports() {
+  static Stream<List<ReportItem>>? watchReports(String Function() getNim) {
     final client = _client;
     if (client == null) return null;
     try {
@@ -169,8 +186,9 @@ class SupabaseService {
           .asyncMap((rows) async {
             final myIds = await _loadLocalSet(_myIdsKey);
             final bookmarkIds = await _loadLocalSet(_bookmarksKey);
+            final currentNim = getNim().trim();
             return rows
-                .map((r) => _fromRow(r, myIds, bookmarkIds))
+                .map((r) => _fromRow(r, myIds, bookmarkIds, currentNim))
                 .toList();
           });
     } catch (_) {
@@ -195,5 +213,45 @@ class SupabaseService {
     try {
       await client.from('reports').delete().eq('id', id);
     } catch (_) {}
+  }
+
+  // =========================================================================
+  // SINKRONISASI BIODATA ANTAR PERANGKAT BERBASIS NIM
+  // =========================================================================
+  static Future<void> upsertProfile(Map<String, String> profile) async {
+    final client = _client;
+    final nim = (profile['nim'] ?? '').trim();
+    if (client == null || nim.isEmpty) return;
+    try {
+      await client.from('profiles').upsert({
+        'nim': nim,
+        'name': (profile['name'] ?? '').trim(),
+        'prodi': (profile['prodi'] ?? '').trim(),
+        'phone': (profile['phone'] ?? '').trim(),
+        'updated_at': DateTime.now().toIso8601String(),
+      });
+    } catch (_) {}
+  }
+
+  static Future<Map<String, String>?> fetchProfileByNim(String nim) async {
+    final client = _client;
+    final cleanNim = nim.trim();
+    if (client == null || cleanNim.isEmpty) return null;
+    try {
+      final row = await client
+          .from('profiles')
+          .select()
+          .eq('nim', cleanNim)
+          .maybeSingle();
+      if (row == null) return null;
+      return {
+        'nim': row['nim']?.toString() ?? cleanNim,
+        'name': row['name']?.toString() ?? '',
+        'prodi': row['prodi']?.toString() ?? '',
+        'phone': row['phone']?.toString() ?? '',
+      };
+    } catch (_) {
+      return null;
+    }
   }
 }

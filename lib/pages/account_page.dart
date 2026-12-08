@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/supabase_service.dart';
 import '../widgets/app_modal.dart';
 
 class AccountPage extends StatelessWidget {
@@ -136,6 +137,87 @@ class AccountPage extends StatelessWidget {
             child: const Text('Simpan'),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showRestoreByNimDialog(BuildContext context) {
+    final nimCtrl = TextEditingController();
+    bool isSearching = false;
+    String? errorMsg;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDlgState) => AlertDialog(
+          icon: const Icon(Icons.sync_rounded, size: 34, color: Color(0xFF1E3A8A)),
+          title: const Text(
+            'Pulihkan Akun via NIM',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Jika Anda ganti HP atau membuka di perangkat lain, masukkan NIM Anda untuk menyinkronkan biodata & laporan Anda dari cloud.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: nimCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Masukkan NIM Anda',
+                  hintText: 'Contoh: 240170036',
+                  prefixIcon: const Icon(Icons.numbers_rounded, size: 18),
+                  errorText: errorMsg,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSearching ? null : () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E3A8A)),
+              onPressed: isSearching
+                  ? null
+                  : () async {
+                      final nim = nimCtrl.text.trim();
+                      if (nim.isEmpty) {
+                        setDlgState(() => errorMsg = 'NIM wajib diisi');
+                        return;
+                      }
+                      setDlgState(() {
+                        isSearching = true;
+                        errorMsg = null;
+                      });
+                      final found = await SupabaseService.fetchProfileByNim(nim);
+                      if (!ctx.mounted) return;
+                      if (found == null) {
+                        setDlgState(() {
+                          isSearching = false;
+                          errorMsg = 'NIM belum terdaftar di cloud. Silakan isi biodata baru.';
+                        });
+                        return;
+                      }
+                      Navigator.pop(ctx);
+                      onSaveProfile?.call(found);
+                      AppModal.showNotification(
+                        context,
+                        title: 'Akun Berhasil Dipulihkan!',
+                        message:
+                            'Selamat datang kembali, ${found['name']} (NIM: ${found['nim']}). Biodata dan daftar laporan Anda telah disinkronkan.',
+                        type: AppModalType.success,
+                      );
+                    },
+              child: Text(isSearching ? 'Mencari...' : 'Sinkronkan'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -557,6 +639,33 @@ class AccountPage extends StatelessWidget {
                         ),
                         value: isDarkMode,
                         onChanged: onToggleDarkMode,
+                      ),
+                      Divider(
+                        height: 1,
+                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      ),
+                      ListTile(
+                        onTap: () => _showRestoreByNimDialog(context),
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E3A8A).withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.sync_rounded,
+                            color: Color(0xFF1E3A8A),
+                          ),
+                        ),
+                        title: const Text(
+                          'Pulihkan Akun via NIM',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                        subtitle: const Text(
+                          'Sinkronkan biodata & laporan saat ganti HP/laptop',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
                       ),
                       Divider(
                         height: 1,
