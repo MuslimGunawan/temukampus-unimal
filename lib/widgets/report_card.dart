@@ -42,41 +42,27 @@ class ReportCard extends StatelessWidget {
         : const Color(0xFF10B981); // Emerald Green Neon
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 18),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        // ===================================================================
-        // 1. EFEK GLOW (MENYALA UNTUK AKTIF, MATI UNTUK SELESAI)
-        // ===================================================================
         boxShadow: isResolved
-            ? [] // Barang selesai tidak menyala (redup/padam)
+            ? []
             : [
-                // Outer Ambient Glow
                 BoxShadow(
-                  color: typeColor.withValues(alpha: isDark ? 0.38 : 0.22),
-                  blurRadius: 18,
-                  spreadRadius: 1.5,
+                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+                  blurRadius: 14,
                   offset: const Offset(0, 4),
-                ),
-                // Inner Core Glow
-                BoxShadow(
-                  color: typeColor.withValues(alpha: isDark ? 0.22 : 0.12),
-                  blurRadius: 6,
-                  offset: const Offset(0, 1),
                 ),
               ],
       ),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
-          // =================================================================
-          // 2. OUTLINE TEGAS: MENYALA BERWARNA JIKA AKTIF, ABU-ABU JIKA SELESAI
-          // =================================================================
           border: Border.all(
             color: isResolved
-                ? (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1))
-                : typeColor.withValues(alpha: isDark ? 0.85 : 0.70),
-            width: isResolved ? 1.0 : 2.0,
+                ? (isDark ? const Color(0xFF262A36) : const Color(0xFFE2E8F0))
+                : typeColor.withValues(alpha: isDark ? 0.45 : 0.35),
+            width: isResolved ? 1.0 : 1.4,
           ),
         ),
         child: ClipRRect(

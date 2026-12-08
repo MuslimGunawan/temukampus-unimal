@@ -36,6 +36,28 @@ class MyReportsPage extends StatelessWidget {
           'Laporan Saya',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
         ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
+                foregroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                minimumSize: const Size(0, 34),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+              onPressed: onNavigateToAdd,
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text(
+                'Buat',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
       ),
       body: Center(
         child: ConstrainedBox(

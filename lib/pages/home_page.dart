@@ -10,6 +10,7 @@ class HomePage extends StatefulWidget {
   final Function(ReportItem) onStatusChanged;
   final Function(ReportItem) onToggleBookmark;
   final Function(String id) onDelete;
+  final VoidCallback? onOpenAddReport;
 
   const HomePage({
     super.key,
@@ -18,6 +19,7 @@ class HomePage extends StatefulWidget {
     required this.onStatusChanged,
     required this.onToggleBookmark,
     required this.onDelete,
+    this.onOpenAddReport,
   });
 
   @override
@@ -542,61 +544,99 @@ class _HomePageState extends State<HomePage> {
           child: Column(
         children: [
           // =================================================================
-          // 1. HERO SUMMARY STRIP MINIMALIS
+          // 1. HERO SUMMARY CARD MINIMALIS (ALA REFERENSI NEOBANK / FINTECH)
           // =================================================================
           Container(
-            margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [const Color(0xFF1E1B4B), const Color(0xFF0F766E)]
-                    : [const Color(0xFF1E3A8A), const Color(0xFF0D9488)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+              color: isDark ? const Color(0xFF171921) : Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF262A36)
+                    : const Color(0xFFE8ECF2),
               ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0D9488).withValues(alpha: isDark ? 0.30 : 0.18),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              gradient: isDark
+                  ? const LinearGradient(
+                      colors: [Color(0xFF171921), Color(0xFF1E293B)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: _buildHeroMetric(
-                    label: 'Total',
-                    value: '$totalReports',
-                    icon: Icons.inventory_2_rounded,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ringkasan Kampus',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$totalReports Laporan',
+                          style: TextStyle(
+                            fontSize: 23,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        _buildMiniStatPill(
+                          '$lostCount Dicari',
+                          const Color(0xFFEF4444),
+                          isDark,
+                        ),
+                        const SizedBox(width: 6),
+                        _buildMiniStatPill(
+                          '$resolvedCount Kembali',
+                          const Color(0xFF10B981),
+                          isDark,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (widget.onOpenAddReport != null) ...[
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor:
+                          isDark ? Colors.white : const Color(0xFF0F172A),
+                      foregroundColor:
+                          isDark ? const Color(0xFF0F172A) : Colors.white,
+                      minimumSize: const Size.fromHeight(42),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                    ),
+                    onPressed: widget.onOpenAddReport,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text(
+                      'Buat Laporan Baru',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
-                ),
-                Container(
-                  width: 1,
-                  height: 24,
-                  color: Colors.white.withValues(alpha: 0.22),
-                ),
-                Expanded(
-                  child: _buildHeroMetric(
-                    label: 'Dicari',
-                    value: '$lostCount',
-                    icon: Icons.search_rounded,
-                  ),
-                ),
-                Container(
-                  width: 1,
-                  height: 24,
-                  color: Colors.white.withValues(alpha: 0.22),
-                ),
-                Expanded(
-                  child: _buildHeroMetric(
-                    label: 'Kembali',
-                    value: '$resolvedCount',
-                    icon: Icons.verified_rounded,
-                  ),
-                ),
+                ],
               ],
             ),
           ),
@@ -878,34 +918,21 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildHeroMetric({
-    required String label,
-    required String value,
-    required IconData icon,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 15, color: Colors.white.withValues(alpha: 0.85)),
-        const SizedBox(width: 6),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-          ),
+  Widget _buildMiniStatPill(String text, Color color, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.bold,
+          color: color,
         ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: Colors.white.withValues(alpha: 0.82),
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
+      ),
     );
   }
 

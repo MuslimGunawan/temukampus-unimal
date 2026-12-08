@@ -56,11 +56,11 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
 
-      // Light Theme Modern & Clean
+      // Light Theme Minimalis & Bersih (Ref 3)
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC), // Slate 50 ultra clean
+        scaffoldBackgroundColor: const Color(0xFFF4F6F9),
         colorScheme: ColorScheme.fromSeed(
           seedColor: primaryColor,
           primary: primaryColor,
@@ -70,9 +70,9 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
         ),
         appBarTheme: const AppBarTheme(
           elevation: 0,
-          scrolledUnderElevation: 1,
+          scrolledUnderElevation: 0,
           centerTitle: false,
-          backgroundColor: Colors.white,
+          backgroundColor: Color(0xFFF4F6F9),
           foregroundColor: Color(0xFF0F172A),
         ),
         cardTheme: CardThemeData(
@@ -123,32 +123,32 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
         ),
       ),
 
-      // Dark Theme Modern Slate
+      // Dark Theme Obsidian Minimalis (Ref 4)
       darkTheme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0F172A), // Dark Slate
+        scaffoldBackgroundColor: const Color(0xFF0D0E12),
         colorScheme: ColorScheme.fromSeed(
           seedColor: primaryColor,
           primary: const Color(0xFF60A5FA),
           secondary: const Color(0xFF2DD4BF),
-          surface: const Color(0xFF1E293B),
+          surface: const Color(0xFF171921),
           brightness: Brightness.dark,
         ),
         appBarTheme: const AppBarTheme(
           elevation: 0,
-          scrolledUnderElevation: 1,
+          scrolledUnderElevation: 0,
           centerTitle: false,
-          backgroundColor: Color(0xFF1E293B),
+          backgroundColor: Color(0xFF0D0E12),
           foregroundColor: Colors.white,
         ),
         cardTheme: CardThemeData(
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: Color(0xFF334155), width: 1),
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: Color(0xFF262A36), width: 1),
           ),
-          color: const Color(0xFF1E293B),
+          color: const Color(0xFF171921),
           surfaceTintColor: Colors.transparent,
         ),
         navigationBarTheme: NavigationBarThemeData(
@@ -312,6 +312,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
+  void _openAddReportPage() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => AddReportPage(
+          onAddReport: _addNewReport,
+          userProfile: _userProfile,
+          onGoToAccount: () {
+            Navigator.pop(ctx);
+            setState(() {
+              _currentIndex = 2; // Pindah ke tab Akun
+            });
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -329,6 +347,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         onStatusChanged: _updateReportStatus,
         onToggleBookmark: _toggleBookmark,
         onDelete: _deleteReport,
+        onOpenAddReport: _openAddReportPage,
       ),
       MyReportsPage(
         reports: _reports,
@@ -336,20 +355,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         onStatusChanged: _updateReportStatus,
         onToggleBookmark: _toggleBookmark,
         onDelete: _deleteReport,
-        onNavigateToAdd: () {
-          setState(() {
-            _currentIndex = 2; // Pindah ke tab Buat Laporan
-          });
-        },
-      ),
-      AddReportPage(
-        onAddReport: _addNewReport,
-        userProfile: _userProfile,
-        onGoToAccount: () {
-          setState(() {
-            _currentIndex = 3; // Pindah ke tab Akun
-          });
-        },
+        onNavigateToAdd: _openAddReportPage,
       ),
       AccountPage(
         isDarkMode: widget.isDarkMode,
@@ -368,7 +374,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
-        height: 68,
+        height: 66,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (idx) {
           setState(() {
@@ -385,11 +391,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             icon: Icon(Icons.folder_shared_outlined),
             selectedIcon: Icon(Icons.folder_shared_rounded),
             label: 'Laporan Saya',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle_rounded),
-            label: 'Lapor',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),
