@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 
 /// Halaman animasi intro (Splash Screen) saat aplikasi pertama kali dibuka.
@@ -17,11 +18,20 @@ class _SplashPageState extends State<SplashPage>
   late final Animation<double> _scaleAnim;
   late final Animation<double> _fadeAnim;
   late final Animation<Offset> _slideAnim;
+  late final String _selectedBg;
   Timer? _timer;
+
+  static const _bgAssets = [
+    'assets/images/splash_bg.jpg',
+    'assets/images/campus_bg_1.jpg',
+    'assets/images/campus_bg_2.jpg',
+    'assets/images/campus_bg_3.jpg',
+  ];
 
   @override
   void initState() {
     super.initState();
+    _selectedBg = _bgAssets[Random().nextInt(_bgAssets.length)];
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
@@ -66,7 +76,7 @@ class _SplashPageState extends State<SplashPage>
         fit: StackFit.expand,
         children: [
           Image.asset(
-            'assets/images/splash_bg.jpg',
+            _selectedBg,
             fit: BoxFit.cover,
           ),
           Container(
