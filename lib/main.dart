@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'models/report_item.dart';
@@ -240,14 +241,25 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  late final PageController _pageController;
+  late final String _bgAsset;
   List<ReportItem> _reports = [];
   Map<String, String> _userProfile = {'name': '', 'nim': '', 'prodi': '', 'phone': ''};
   bool _isLoading = true;
   StreamSubscription<List<ReportItem>>? _realtimeSub;
 
+  static const _bgAssets = [
+    'assets/images/splash_bg.jpg',
+    'assets/images/campus_bg_1.jpg',
+    'assets/images/campus_bg_2.jpg',
+    'assets/images/campus_bg_3.jpg',
+  ];
+
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(initialPage: 0);
+    _bgAsset = _bgAssets[Random().nextInt(_bgAssets.length)];
     _loadStoredData();
     _subscribeRealtime();
   }
@@ -255,7 +267,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void dispose() {
     _realtimeSub?.cancel();
+    _pageController.dispose();
     super.dispose();
+  }
+
+  void _jumpToTab(int index) {
+    setState(() => _currentIndex = index);
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _subscribeRealtime() {
@@ -363,9 +387,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           userProfile: _userProfile,
           onGoToAccount: () {
             Navigator.pop(ctx);
-            setState(() {
-              _currentIndex = 2; // Pindah ke tab Akun
-            });
+            _jumpToTab(2); // Geser ke tab Akun
           },
         ),
       ),
@@ -391,7 +413,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         onToggleBookmark: _toggleBookmark,
         onDelete: _deleteReport,
         onOpenAddReport: _openAddReportPage,
-        onGoToAccount: () => setState(() => _currentIndex = 2),
+        onGoToAccount: () => _jumpToTab(2),
       ),
       MyReportsPage(
         reports: _reports,
@@ -400,7 +422,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         onToggleBookmark: _toggleBookmark,
         onDelete: _deleteReport,
         onNavigateToAdd: _openAddReportPage,
-        onGoToAccount: () => setState(() => _currentIndex = 2),
+        onGoToAccount: () => _jumpToTab(2),
       ),
       AccountPage(
         isDarkMode: widget.isDarkMode,
@@ -418,9 +440,22 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Opacity(
+            opacity: isDark ? 0.16 : 0.11,
+            child: Image.asset(
+              _bgAsset,
+              fit: BoxFit.cover,
+            ),
+          ),
+          PageView(
+            controller: _pageController,
+            onPageChanged: (idx) => setState(() => _currentIndex = idx),
+            children: pages,
+          ),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         child: Container(
@@ -480,7 +515,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }) {
     final isSelected = _currentIndex == index;
     return GestureDetector(
-      onTap: () => setState(() => _currentIndex = index),
+      onTap: () => _jumpToTab(index),
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),

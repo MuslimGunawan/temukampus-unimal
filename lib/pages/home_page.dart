@@ -477,7 +477,9 @@ class _HomePageState extends State<HomePage> {
     final resolvedCount = widget.reports.where((i) => i.isResolved).length;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         toolbarHeight: 56,
         titleSpacing: 16,
         title: Row(

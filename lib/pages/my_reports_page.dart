@@ -33,7 +33,9 @@ class MyReportsPage extends StatelessWidget {
     final resolvedCount = myReports.where((item) => item.isResolved).length;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: const Text(
           'Laporan Saya',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),

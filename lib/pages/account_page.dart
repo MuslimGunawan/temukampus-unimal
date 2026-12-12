@@ -471,7 +471,9 @@ class AccountPage extends StatelessWidget {
     final displayEmail = userProfile['email'] ?? '';
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         title: const Text(
           'Akun & Setelan',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),

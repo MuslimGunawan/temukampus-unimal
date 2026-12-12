@@ -115,8 +115,18 @@ class _AuthPageState extends State<AuthPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Opacity(
+            opacity: isDark ? 0.16 : 0.12,
+            child: Image.asset(
+              'assets/images/campus_bg_2.jpg',
+              fit: BoxFit.cover,
+            ),
+          ),
+          SafeArea(
+            child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
             child: SingleChildScrollView(
@@ -364,6 +374,8 @@ class _AuthPageState extends State<AuthPage> {
           ),
         ),
       ),
+        ],
+      ),
     );
   }
 
@@ -402,6 +414,8 @@ class _AuthPageState extends State<AuthPage> {
             ),
           ),
         ),
+      ),
+        ],
       ),
     );
   }
