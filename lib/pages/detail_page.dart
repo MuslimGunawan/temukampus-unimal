@@ -263,7 +263,10 @@ class _DetailPageState extends State<DetailPage> {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Draf pesan konfirmasi berhasil disalin!'),
+                      content: Text(
+                        'Draf pesan konfirmasi berhasil disalin!',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                      ),
                       backgroundColor: Color(0xFF1E3A8A),
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -284,7 +287,10 @@ class _DetailPageState extends State<DetailPage> {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Nomor kontak berhasil disalin ke clipboard!'),
+                      content: Text(
+                        'Nomor kontak berhasil disalin ke clipboard!',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                      ),
                       backgroundColor: Color(0xFF0D9488),
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -525,16 +531,15 @@ class _DetailPageState extends State<DetailPage> {
   }
 
   void _toggleBookmark() {
-    setState(() {
-      _currentItem.isBookmarked = !_currentItem.isBookmarked;
-    });
     widget.onToggleBookmark(_currentItem);
+    setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           _currentItem.isBookmarked
               ? 'Barang disimpan ke daftar favorit Anda'
               : 'Barang dihapus dari daftar favorit',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
         ),
         backgroundColor: const Color(0xFF1E3A8A),
         behavior: SnackBarBehavior.floating,
@@ -706,7 +711,10 @@ class _DetailPageState extends State<DetailPage> {
                   widget.onStatusChanged(_currentItem);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Laporan telah ditandai mencurigakan. Peringatan keamanan telah diaktifkan.'),
+                      content: Text(
+                        'Laporan telah ditandai mencurigakan. Peringatan keamanan telah diaktifkan.',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                      ),
                       backgroundColor: Color(0xFFEF4444),
                       behavior: SnackBarBehavior.floating,
                     ),
