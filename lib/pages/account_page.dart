@@ -1,26 +1,34 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
+import '../models/report_item.dart';
 import '../widgets/app_modal.dart';
 
 class AccountPage extends StatelessWidget {
   final bool isDarkMode;
   final Function(bool) onToggleDarkMode;
-  final VoidCallback onResetData;
   final Map<String, String> userProfile;
   final Function(Map<String, String>)? onSaveProfile;
   final int myReportsCount;
   final Future<void> Function()? onLogout;
+  final List<ReportItem> allReports;
+  final Function(String id)? onDeleteReport;
 
   const AccountPage({
     super.key,
     required this.isDarkMode,
     required this.onToggleDarkMode,
-    required this.onResetData,
     this.userProfile = const {},
     this.onSaveProfile,
     this.myReportsCount = 0,
     this.onLogout,
+    this.allReports = const [],
+    this.onDeleteReport,
   });
+
+  bool get _isAdmin {
+    final role = (userProfile['role'] ?? '').toLowerCase();
+    final email = (userProfile['email'] ?? '').toLowerCase();
+    return role == 'admin' || email == 'muslim.240170036@mhs.unimal.ac.id';
+  }
 
   bool get _isProfileComplete =>
       (userProfile['name']?.trim().isNotEmpty ?? false) &&
@@ -32,7 +40,6 @@ class AccountPage extends StatelessWidget {
     final nimCtrl = TextEditingController(text: userProfile['nim'] ?? '');
     final prodiCtrl = TextEditingController(text: userProfile['prodi'] ?? '');
     final phoneCtrl = TextEditingController(text: userProfile['phone'] ?? '');
-    final pinCtrl = TextEditingController(text: userProfile['pin'] ?? '');
     final formKey = GlobalKey<FormState>();
 
     showDialog(
@@ -40,7 +47,7 @@ class AccountPage extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.badge_rounded, size: 34, color: Color(0xFF0D9488)),
         title: const Text(
-          'Lengkapi Biodata Mahasiswa',
+          'Edit Biodata Mahasiswa',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
         ),
         content: SingleChildScrollView(
@@ -49,12 +56,6 @@ class AccountPage extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Biodata wajib dilengkapi sebagai syarat sebelum membuat laporan barang hilang/temuan.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 14),
                 TextFormField(
                   controller: nameCtrl,
                   decoration: const InputDecoration(
@@ -106,25 +107,6 @@ class AccountPage extends StatelessWidget {
                     return null;
                   },
                 ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: pinCtrl,
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  maxLength: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'PIN Akun (4 Digit) *',
-                    hintText: 'Rahasia untuk pulihkan akun di HP lain',
-                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 18),
-                  ),
-                  validator: (v) {
-                    final clean = (v ?? '').trim();
-                    if (clean.length != 4 || int.tryParse(clean) == null) {
-                      return 'PIN Akun harus tepat 4 digit angka';
-                    }
-                    return null;
-                  },
-                ),
               ],
             ),
           ),
@@ -135,7 +117,10 @@ class AccountPage extends StatelessWidget {
             child: const Text('Batal'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0D9488)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF0D9488),
+              foregroundColor: Colors.white,
+            ),
             onPressed: () {
               if (!formKey.currentState!.validate()) return;
               final updated = {
@@ -143,17 +128,15 @@ class AccountPage extends StatelessWidget {
                 'nim': nimCtrl.text.trim(),
                 'prodi': prodiCtrl.text.trim(),
                 'phone': phoneCtrl.text.trim(),
-                'pin': pinCtrl.text.trim(),
+                'email': userProfile['email'] ?? '',
+                'role': userProfile['role'] ?? (_isAdmin ? 'admin' : 'student'),
               };
               Navigator.pop(ctx);
-              if (onSaveProfile != null) {
-                onSaveProfile!(updated);
-              }
+              onSaveProfile?.call(updated);
               AppModal.showNotification(
                 context,
                 title: 'Biodata Disimpan!',
-                message:
-                    'Profil mahasiswa berhasil disimpan. Sekarang Anda dapat membuat laporan dan data akan terisi otomatis.',
+                message: 'Profil mahasiswa Anda berhasil diperbarui dan disinkronkan.',
                 type: AppModalType.success,
               );
             },
@@ -164,97 +147,150 @@ class AccountPage extends StatelessWidget {
     );
   }
 
-  void _showRestoreByNimDialog(BuildContext context) {
-    final nimCtrl = TextEditingController();
-    final pinCtrl = TextEditingController();
-    bool isSearching = false;
-    String? errorMsg;
+  void _showAdminModerationSheet(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sorted = [...allReports]..sort((a, b) {
+        if (a.isFlagged != b.isFlagged) return a.isFlagged ? -1 : 1;
+        return b.date.compareTo(a.date);
+      });
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDlgState) => AlertDialog(
-          icon: const Icon(Icons.sync_rounded, size: 34, color: Color(0xFF1E3A8A)),
-          title: const Text(
-            'Pulihkan Akun via NIM & PIN',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Masukkan NIM dan PIN Akun 4 digit Anda untuk menyinkronkan biodata & laporan dengan aman di perangkat ini.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: nimCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Masukkan NIM Anda',
-                  hintText: 'Contoh: 240170036',
-                  prefixIcon: Icon(Icons.numbers_rounded, size: 18),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        height: MediaQuery.of(context).size.height * 0.78,
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF171921) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4.5,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: pinCtrl,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-                decoration: InputDecoration(
-                  labelText: 'PIN Akun (4 Digit)',
-                  hintText: '••••',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
-                  errorText: errorMsg,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: isSearching ? null : () => Navigator.pop(ctx),
-              child: const Text('Batal'),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1E3A8A)),
-              onPressed: isSearching
-                  ? null
-                  : () async {
-                      final nim = nimCtrl.text.trim();
-                      final pin = pinCtrl.text.trim();
-                      if (nim.isEmpty || pin.length != 4) {
-                        setDlgState(() => errorMsg = 'NIM dan PIN 4 digit wajib diisi');
-                        return;
-                      }
-                      setDlgState(() {
-                        isSearching = true;
-                        errorMsg = null;
-                      });
-                      final found = await SupabaseService.fetchProfileByNim(
-                        nim,
-                        pin: pin,
-                      );
-                      if (!ctx.mounted) return;
-                      if (found == null) {
-                        setDlgState(() {
-                          isSearching = false;
-                          errorMsg = 'NIM belum terdaftar atau PIN Akun salah.';
-                        });
-                        return;
-                      }
-                      Navigator.pop(ctx);
-                      onSaveProfile?.call(found);
-                      AppModal.showNotification(
-                        context,
-                        title: 'Akun Berhasil Dipulihkan!',
-                        message:
-                            'Selamat datang kembali, ${found['name']} (NIM: ${found['nim']}). Biodata dan daftar laporan Anda telah disinkronkan.',
-                        type: AppModalType.success,
-                      );
-                    },
-              child: Text(isSearching ? 'Memverifikasi...' : 'Sinkronkan'),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Icon(Icons.admin_panel_settings_rounded,
+                    color: Color(0xFF0D9488), size: 22),
+                const SizedBox(width: 8),
+                Text(
+                  'Panel Moderasi Admin (${sorted.length})',
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Laporan yang ditandai mencurigakan ditampilkan paling atas untuk ditindak.',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+              ),
+            ),
+            const Divider(height: 20),
+            Expanded(
+              child: sorted.isEmpty
+                  ? const Center(child: Text('Belum ada laporan aktif.'))
+                  : ListView.separated(
+                      itemCount: sorted.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final item = sorted[index];
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF0D0E12)
+                                : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: item.isFlagged
+                                  ? const Color(0xFFEF4444)
+                                  : (isDark
+                                      ? const Color(0xFF262A36)
+                                      : const Color(0xFFE2E8F0)),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (item.isFlagged)
+                                      Container(
+                                        margin: const EdgeInsets.only(bottom: 4),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEF4444),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '⚠ DILAPORKAN: ${item.flagReason ?? "Mencurigakan"}',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    Text(
+                                      item.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Pelapor: ${item.reporterName} • ${item.campus}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Hapus Laporan (Admin)',
+                                icon: const Icon(Icons.delete_forever_rounded,
+                                    color: Color(0xFFEF4444)),
+                                onPressed: () {
+                                  Navigator.pop(ctx);
+                                  onDeleteReport?.call(item.id);
+                                  AppModal.showNotification(
+                                    context,
+                                    title: 'Dihapus oleh Admin',
+                                    message:
+                                        'Laporan "${item.title}" telah dihapus dari sistem oleh Admin.',
+                                    type: AppModalType.delete,
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -280,7 +316,7 @@ class AccountPage extends StatelessWidget {
         height: MediaQuery.of(context).size.height * 0.82,
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          color: isDark ? const Color(0xFF171921) : Colors.white,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
@@ -346,11 +382,11 @@ class AccountPage extends StatelessWidget {
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark ? const Color(0xFF0D0E12) : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: isDark
-                                ? const Color(0xFF334155)
+                                ? const Color(0xFF262A36)
                                 : const Color(0xFFE2E8F0),
                           ),
                         ),
@@ -359,12 +395,12 @@ class AccountPage extends StatelessWidget {
                             CircleAvatar(
                               radius: 17,
                               backgroundColor:
-                                  const Color(0xFF1E3A8A).withValues(alpha: 0.12),
+                                  const Color(0xFF0D9488).withValues(alpha: 0.16),
                               child: Text(
                                 m['nama']![0],
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF1E3A8A),
+                                  color: Color(0xFF0D9488),
                                   fontSize: 13,
                                 ),
                               ),
@@ -399,7 +435,7 @@ class AccountPage extends StatelessWidget {
                   const SizedBox(height: 8),
                   Center(
                     child: Text(
-                      'Versi 2.2.0 • Dosen: Mukti Qamal, ST., M.IT.',
+                      'Versi 3.0.0 Production • Dosen: Mukti Qamal, ST., M.IT.',
                       style: TextStyle(
                         fontSize: 11,
                         color: isDark
@@ -432,6 +468,7 @@ class AccountPage extends StatelessWidget {
     final displayPhone = (userProfile['phone']?.isNotEmpty ?? false)
         ? userProfile['phone']!
         : 'Belum diisi';
+    final displayEmail = userProfile['email'] ?? '';
 
     return Scaffold(
       appBar: AppBar(
@@ -470,9 +507,6 @@ class AccountPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ===============================================================
-                // 1. PROFILE HEADER CARD (GAYA REFERENSI 3)
-                // ===============================================================
                 Center(
                   child: Column(
                     children: [
@@ -515,11 +549,11 @@ class AccountPage extends StatelessWidget {
                               child: Container(
                                 padding: const EdgeInsets.all(6),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                  color: isDark ? const Color(0xFF171921) : Colors.white,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: isDark
-                                        ? const Color(0xFF334155)
+                                        ? const Color(0xFF262A36)
                                         : const Color(0xFFE2E8F0),
                                   ),
                                 ),
@@ -541,43 +575,80 @@ class AccountPage extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: _isProfileComplete
-                              ? const Color(0xFFDCFCE7)
-                              : const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          _isProfileComplete
-                              ? '✓ Biodata Lengkap • Siap Lapor ($myReportsCount Laporan)'
-                              : '⚠ Biodata Belum Lengkap (Wajib untuk Lapor)',
+                      if (displayEmail.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          displayEmail,
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: _isProfileComplete
-                                ? const Color(0xFF15803D)
-                                : const Color(0xFFB45309),
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
                           ),
                         ),
+                      ],
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (_isAdmin)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF1E3A8A), Color(0xFF0D9488)],
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Text(
+                                '★ ADMIN UNIMAL',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: _isProfileComplete
+                                  ? const Color(0xFFDCFCE7)
+                                  : const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              _isProfileComplete
+                                  ? '✓ Terverifikasi • $myReportsCount Laporan'
+                                  : '⚠ Lengkapi Biodata',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: _isProfileComplete
+                                    ? const Color(0xFF15803D)
+                                    : const Color(0xFFB45309),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
 
-                // ===============================================================
-                // 2. PERSONAL INFO CARD (TERINSPIRASI REFERENSI 3)
-                // ===============================================================
+                // BIODATA CARD
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    color: isDark ? const Color(0xFF171921) : Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark ? const Color(0xFF262A36) : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: Column(
@@ -632,9 +703,7 @@ class AccountPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // ===============================================================
-                // 3. SETELAN APLIKASI
-                // ===============================================================
+                // SETELAN APLIKASI
                 const Padding(
                   padding: EdgeInsets.only(left: 4, bottom: 8),
                   child: Text(
@@ -643,16 +712,45 @@ class AccountPage extends StatelessWidget {
                   ),
                 ),
                 Material(
-                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  color: isDark ? const Color(0xFF171921) : Colors.white,
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
                     side: BorderSide(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark ? const Color(0xFF262A36) : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: Column(
                     children: [
+                      if (_isAdmin) ...[
+                        ListTile(
+                          onTap: () => _showAdminModerationSheet(context),
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0D9488).withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.admin_panel_settings_rounded,
+                              color: Color(0xFF0D9488),
+                            ),
+                          ),
+                          title: const Text(
+                            'Panel Moderasi Admin',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                          ),
+                          subtitle: const Text(
+                            'Tinjau laporan mencurigakan & moderasi konten',
+                            style: TextStyle(fontSize: 11.5),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                        ),
+                        Divider(
+                          height: 1,
+                          color: isDark ? const Color(0xFF262A36) : const Color(0xFFE2E8F0),
+                        ),
+                      ],
                       SwitchListTile(
                         title: const Text(
                           'Mode Gelap (Dark Mode)',
@@ -667,7 +765,7 @@ class AccountPage extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: isDarkMode
                                 ? Colors.amber.withValues(alpha: 0.15)
-                                : const Color(0xFF1E3A8A).withValues(alpha: 0.1),
+                                : const Color(0xFF1E3A8A).withValues(alpha: 0.12),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
@@ -682,34 +780,7 @@ class AccountPage extends StatelessWidget {
                       ),
                       Divider(
                         height: 1,
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                      ),
-                      ListTile(
-                        onTap: () => _showRestoreByNimDialog(context),
-                        leading: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1E3A8A).withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.sync_rounded,
-                            color: Color(0xFF1E3A8A),
-                          ),
-                        ),
-                        title: const Text(
-                          'Pulihkan Akun via NIM',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                        ),
-                        subtitle: const Text(
-                          'Sinkronkan biodata & laporan saat ganti HP/laptop',
-                          style: TextStyle(fontSize: 11.5),
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                      ),
-                      Divider(
-                        height: 1,
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                        color: isDark ? const Color(0xFF262A36) : const Color(0xFFE2E8F0),
                       ),
                       ListTile(
                         onTap: () => _showAboutSheet(context),
@@ -733,65 +804,6 @@ class AccountPage extends StatelessWidget {
                           style: TextStyle(fontSize: 11.5),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
-                      ),
-                      Divider(
-                        height: 1,
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                      ),
-                      ListTile(
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Reset Data Demo?'),
-                              content: const Text(
-                                'Ini akan mengembalikan seluruh laporan ke data awal sampel UNIMAL.',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx),
-                                  child: const Text('Batal'),
-                                ),
-                                FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF1E3A8A),
-                                  ),
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    onResetData();
-                                    AppModal.showNotification(
-                                      context,
-                                      title: 'Data Demo Direset',
-                                      message:
-                                          'Seluruh data laporan telah dikembalikan ke sampel awal TemuKampus UNIMAL.',
-                                      type: AppModalType.info,
-                                    );
-                                  },
-                                  child: const Text('Reset'),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                        leading: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEF4444).withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.refresh_rounded,
-                            color: Color(0xFFEF4444),
-                          ),
-                        ),
-                        title: const Text(
-                          'Reset Data Demo ke Semula',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                        ),
-                        subtitle: const Text(
-                          'Kembalikan daftar laporan ke sampel awal',
-                          style: TextStyle(fontSize: 11.5),
-                        ),
                       ),
                     ],
                   ),
@@ -826,7 +838,8 @@ class AccountPage extends StatelessWidget {
                             ),
                             FilledButton(
                               style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFFEF4444)),
+                                  backgroundColor: const Color(0xFFEF4444),
+                                  foregroundColor: Colors.white),
                               onPressed: () {
                                 Navigator.pop(ctx);
                                 onLogout!();

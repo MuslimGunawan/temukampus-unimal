@@ -1447,7 +1447,9 @@ class _DetailPageState extends State<DetailPage> {
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF1E3A8A),
+                        backgroundColor: isDark
+                            ? const Color(0xFF0D9488)
+                            : const Color(0xFF1E3A8A),
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(52),
                         shape: RoundedRectangleBorder(
@@ -1455,6 +1457,40 @@ class _DetailPageState extends State<DetailPage> {
                         ),
                       ),
                     ),
+                    if ((widget.userProfile['role'] == 'admin' ||
+                            (widget.userProfile['email'] ?? '').toLowerCase() ==
+                                'muslim.240170036@mhs.unimal.ac.id') &&
+                        widget.onDelete != null) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          widget.onDelete!(_currentItem.id);
+                          AppModal.showNotification(
+                            context,
+                            title: 'Dihapus oleh Admin',
+                            message:
+                                'Laporan "${_currentItem.title}" telah dihapus oleh Admin.',
+                            type: AppModalType.delete,
+                            onPressed: () {
+                              if (Navigator.canPop(context)) {
+                                Navigator.pop(context);
+                              }
+                            },
+                          );
+                        },
+                        icon: const Icon(Icons.admin_panel_settings_rounded,
+                            color: Color(0xFFEF4444)),
+                        label: const Text('Hapus Laporan (Moderasi Admin)'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          foregroundColor: const Color(0xFFEF4444),
+                          side: const BorderSide(color: Color(0xFFEF4444)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                   const SizedBox(height: 18),
 

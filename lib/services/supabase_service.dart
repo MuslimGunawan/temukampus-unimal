@@ -128,22 +128,33 @@ class SupabaseService {
           .eq('user_id', user.id)
           .maybeSingle();
       if (row != null) {
+        final email = row['email']?.toString() ?? (user.email ?? '');
+        final dbRole = row['role']?.toString() ?? 'student';
+        final effectiveRole =
+            email.toLowerCase() == 'muslim.240170036@mhs.unimal.ac.id'
+                ? 'admin'
+                : dbRole;
         return {
           'nim': row['nim']?.toString() ?? '',
           'name': row['name']?.toString() ?? '',
           'prodi': row['prodi']?.toString() ?? '',
           'phone': row['phone']?.toString() ?? '',
-          'email': row['email']?.toString() ?? (user.email ?? ''),
+          'email': email,
+          'role': effectiveRole,
         };
       }
       final meta = user.userMetadata;
       if (meta != null && (meta['name']?.toString().isNotEmpty ?? false)) {
+        final email = user.email ?? '';
         return {
           'nim': meta['nim']?.toString() ?? '',
           'name': meta['name']?.toString() ?? '',
           'prodi': meta['prodi']?.toString() ?? '',
           'phone': meta['phone']?.toString() ?? '',
-          'email': user.email ?? '',
+          'email': email,
+          'role': email.toLowerCase() == 'muslim.240170036@mhs.unimal.ac.id'
+              ? 'admin'
+              : 'student',
         };
       }
     } catch (_) {}
@@ -344,10 +355,11 @@ class SupabaseService {
     try {
       await client.from('profiles').upsert({
         'nim': nim,
+        if (currentUser?.id != null) 'user_id': currentUser!.id,
+        'email': (profile['email'] ?? currentUser?.email ?? '').trim(),
         'name': (profile['name'] ?? '').trim(),
         'prodi': (profile['prodi'] ?? '').trim(),
         'phone': (profile['phone'] ?? '').trim(),
-        'pin': (profile['pin'] ?? '').trim(),
         'updated_at': DateTime.now().toIso8601String(),
       });
     } catch (_) {}

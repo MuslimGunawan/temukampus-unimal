@@ -62,21 +62,28 @@ class _SplashPageState extends State<SplashPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF0F172A),
-              Color(0xFF1E3A8A),
-              Color(0xFF0D9488),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/images/splash_bg.jpg',
+            fit: BoxFit.cover,
           ),
-        ),
-        child: SafeArea(
-          child: Column(
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  const Color(0xFF0F172A).withValues(alpha: 0.72),
+                  const Color(0xFF1E3A8A).withValues(alpha: 0.62),
+                  const Color(0xFF0D9488).withValues(alpha: 0.70),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Column(
             children: [
               const Spacer(),
               FadeTransition(
@@ -163,7 +170,8 @@ class _SplashPageState extends State<SplashPage>
               ),
             ],
           ),
-        ),
+          ),
+        ],
       ),
     );
   }

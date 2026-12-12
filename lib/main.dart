@@ -354,13 +354,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     SupabaseService.deleteReport(id);
   }
 
-  void _resetData() async {
-    final resetList = await StorageService.resetReports();
-    setState(() {
-      _reports = resetList;
-    });
-  }
-
   void _openAddReportPage() {
     Navigator.push(
       context,
@@ -412,11 +405,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       AccountPage(
         isDarkMode: widget.isDarkMode,
         onToggleDarkMode: widget.onToggleDarkMode,
-        onResetData: _resetData,
         userProfile: _userProfile,
         onSaveProfile: _updateUserProfile,
         myReportsCount: _reports.where((r) => r.isMyReport).length,
         onLogout: widget.onLogout,
+        allReports: _reports,
+        onDeleteReport: _deleteReport,
       ),
     ];
 

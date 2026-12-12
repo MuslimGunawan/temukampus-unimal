@@ -74,11 +74,19 @@ class StorageService {
           'nim': decoded['nim']?.toString() ?? '',
           'prodi': decoded['prodi']?.toString() ?? '',
           'phone': decoded['phone']?.toString() ?? '',
-          'pin': decoded['pin']?.toString() ?? '',
+          'email': decoded['email']?.toString() ?? '',
+          'role': decoded['role']?.toString() ?? 'student',
         };
       }
     } catch (_) {}
-    return {'name': '', 'nim': '', 'prodi': '', 'phone': '', 'pin': ''};
+    return {
+      'name': '',
+      'nim': '',
+      'prodi': '',
+      'phone': '',
+      'email': '',
+      'role': 'student',
+    };
   }
 
   static Future<void> saveUserProfile(Map<String, String> profile) async {
