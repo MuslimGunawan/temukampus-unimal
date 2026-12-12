@@ -1049,6 +1049,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildEmptyState(bool isDark) {
+    final noReportsAtAll = widget.reports.isEmpty;
+    final hasActiveQueryOrFilter =
+        _hasActiveFilters || _searchQuery.isNotEmpty;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -1058,26 +1062,32 @@ class _HomePageState extends State<HomePage> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E3A8A).withValues(alpha: 0.08),
+                color: const Color(0xFF0D9488).withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.search_off_rounded,
-                size: 54,
-                color: Color(0xFF1E3A8A),
+              child: Icon(
+                noReportsAtAll
+                    ? Icons.inventory_2_outlined
+                    : Icons.search_off_rounded,
+                size: 52,
+                color: const Color(0xFF0D9488),
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Tidak Ada Laporan yang Cocok',
-              style: TextStyle(
+            Text(
+              noReportsAtAll
+                  ? 'Belum Ada Laporan Masuk'
+                  : 'Tidak Ada Laporan yang Cocok',
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              'Coba ubah kata kunci pencarian atau reset filter Anda.',
+              noReportsAtAll
+                  ? 'Jadilah yang pertama melaporkan barang hilang atau temuan di kampus UNIMAL.'
+                  : 'Coba ubah kata kunci pencarian atau reset filter Anda.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
@@ -1085,11 +1095,22 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton.tonalIcon(
-              onPressed: _resetAllFilters,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Reset Semua Filter'),
-            ),
+            if (noReportsAtAll && widget.onOpenAddReport != null)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D9488),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: widget.onOpenAddReport,
+                icon: const Icon(Icons.add_circle_rounded, size: 18),
+                label: const Text('Buat Laporan Pertama'),
+              )
+            else if (hasActiveQueryOrFilter)
+              FilledButton.tonalIcon(
+                onPressed: _resetAllFilters,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Reset Semua Filter'),
+              ),
           ],
         ),
       ),
