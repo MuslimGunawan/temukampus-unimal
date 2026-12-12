@@ -734,7 +734,7 @@ class _DetailPageState extends State<DetailPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Detail Laporan Barang',
+          'Detail Laporan',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
         ),
         actions: [
@@ -1492,134 +1492,7 @@ class _DetailPageState extends State<DetailPage> {
                       ),
                     ],
                   ],
-                  const SizedBox(height: 18),
-
-                  // CARD 4: SERAH TERIMA AMAN (GPS CHECK-IN & SAFETY SHARE)
-                  if (!isResolved) ...[
-                    _buildSectionHeader(
-                      'Serah Terima Aman (GPS Check-in)',
-                      Icons.my_location_rounded,
-                      isDark,
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF334155)
-                              : const Color(0xFFE2E8F0),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (_currentItem.handoverZone != null) ...[
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              margin: const EdgeInsets.only(bottom: 12),
-                              decoration: BoxDecoration(
-                                color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
-                                    ? const Color(0xFFDCFCE7)
-                                    : const Color(0xFFFEF2F2),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    _currentItem.handoverZone!.contains('Dalam Zona Aman')
-                                        ? Icons.verified_user_rounded
-                                        : Icons.warning_amber_rounded,
-                                    size: 18,
-                                    color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
-                                        ? const Color(0xFF15803D)
-                                        : const Color(0xFFB91C1C),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      '${_currentItem.handoverZone!}\n(${_currentItem.handoverLat?.toStringAsFixed(5)}, ${_currentItem.handoverLng?.toStringAsFixed(5)})',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
-                                            ? const Color(0xFF166534)
-                                            : const Color(0xFF991B1B),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ] else ...[
-                            Text(
-                              'Verifikasi posisi Anda di zona aman kampus UNIMAL & bagikan titik GPS ke teman sebelum bertemu.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.4,
-                                color: isDark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          Row(
-                            children: [
-                              Expanded(
-                                child: FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0D9488),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 11),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  onPressed: _isCheckingIn ? null : _performGpsHandoverCheckIn,
-                                  icon: _isCheckingIn
-                                      ? const SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : const Icon(Icons.gps_fixed_rounded, size: 16),
-                                  label: Text(
-                                    _isCheckingIn ? 'Mengecek...' : 'Check-in GPS',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 11),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  onPressed: _shareSafetyLocation,
-                                  icon: const Icon(Icons.share_location_rounded, size: 16),
-                                  label: const Text(
-                                    'Bagikan ke Teman',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                  ] else
-                    const SizedBox(height: 24),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
