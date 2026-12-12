@@ -76,7 +76,7 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
           backgroundColor: Color(0xFFF4F6F9),
           foregroundColor: Color(0xFF0F172A),
         ),
-        pageTransitionsTheme: const PageTransitionsTheme(
+        pageTransitionsTheme: PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),
             TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
@@ -152,7 +152,7 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
           backgroundColor: Color(0xFF0D0E12),
           foregroundColor: Colors.white,
         ),
-        pageTransitionsTheme: const PageTransitionsTheme(
+        pageTransitionsTheme: PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),
             TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
