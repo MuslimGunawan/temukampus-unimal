@@ -9,7 +9,6 @@ import 'pages/add_report_page.dart';
 import 'pages/account_page.dart';
 import 'pages/splash_page.dart';
 import 'pages/auth_page.dart';
-import 'widgets/iphone_preview_wrapper.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,6 +75,15 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
           centerTitle: false,
           backgroundColor: Color(0xFFF4F6F9),
           foregroundColor: Color(0xFF0F172A),
+        ),
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+          },
         ),
         cardTheme: CardThemeData(
           elevation: 0,
@@ -144,6 +152,15 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
           backgroundColor: Color(0xFF0D0E12),
           foregroundColor: Colors.white,
         ),
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+          },
+        ),
         cardTheme: CardThemeData(
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -200,11 +217,6 @@ class _TemuKampusAppState extends State<TemuKampusApp> {
                     },
                   )),
       ),
-      builder: (context, child) {
-        return IPhonePreviewWrapper(
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
     );
   }
 }

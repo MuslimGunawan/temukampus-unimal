@@ -231,7 +231,10 @@ class MyReportsPage extends StatelessWidget {
                           const SizedBox(height: 16),
                           FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF1E3A8A),
+                              backgroundColor: isDark
+                                  ? const Color(0xFF0D9488)
+                                  : const Color(0xFF1E3A8A),
+                              foregroundColor: Colors.white,
                             ),
                             onPressed: onNavigateToAdd,
                             icon: const Icon(Icons.add_circle_rounded),

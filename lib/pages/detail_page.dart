@@ -1348,16 +1348,19 @@ class _DetailPageState extends State<DetailPage> {
                         ),
                       ),
                       child: Row(
-                        children: const [
-                          Icon(Icons.admin_panel_settings_rounded,
-                              color: Color(0xFF2563EB), size: 22),
-                          SizedBox(width: 10),
+                        children: [
+                          Icon(
+                            Icons.admin_panel_settings_rounded,
+                            color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                            size: 22,
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               'Anda adalah pelapor barang ini. Anda dapat menandai barang sudah kembali atau menghapus laporan sewaktu-waktu.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF1E40AF),
+                                color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -1400,12 +1403,17 @@ class _DetailPageState extends State<DetailPage> {
                           });
                         }
                       },
-                      icon: const Icon(Icons.edit_rounded, color: Color(0xFF1E3A8A)),
+                      icon: Icon(
+                        Icons.edit_rounded,
+                        color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1E3A8A),
+                      ),
                       label: const Text('Edit Detail Laporan'),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
-                        foregroundColor: const Color(0xFF1E3A8A),
-                        side: const BorderSide(color: Color(0xFF1E3A8A)),
+                        foregroundColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1E3A8A),
+                        side: BorderSide(
+                          color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF1E3A8A),
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
