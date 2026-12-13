@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:open_filex/open_filex.dart';
+
+const _updaterChannel = MethodChannel('id.ac.unimal.temu_kampus/updater');
 
 class ApkUpdateResult {
   const ApkUpdateResult({required this.success, this.message});
@@ -87,20 +89,25 @@ Future<ApkUpdateResult> downloadAndInstallApk({
       );
     }
 
-    final openResult = await OpenFilex.open(
-      apkFile.path,
-      type: 'application/vnd.android.package-archive',
+    final status = await _updaterChannel.invokeMethod<String>(
+      'installApk',
+      {'path': apkFile.path},
     );
 
-    if (openResult.type == ResultType.done) {
+    if (status == 'OK') {
       return const ApkUpdateResult(success: true);
     }
+    if (status == 'PERMISSION_REQUIRED') {
+      return const ApkUpdateResult(
+        success: false,
+        message:
+            'Aktifkan izin "Izinkan dari sumber ini" di Pengaturan, lalu tekan Coba Lagi.',
+      );
+    }
 
-    return ApkUpdateResult(
+    return const ApkUpdateResult(
       success: false,
-      message: openResult.message.isNotEmpty
-          ? openResult.message
-          : 'Tidak dapat membuka pemasang APK.',
+      message: 'Tidak dapat membuka pemasang APK.',
     );
   } catch (e) {
     return ApkUpdateResult(
