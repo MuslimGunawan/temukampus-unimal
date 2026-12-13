@@ -6,7 +6,7 @@ import '../models/report_item.dart';
 
 /// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
-  static const String currentAppVersion = '3.4.4';
+  static const String currentAppVersion = '3.5.0';
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbXFybGRnaHN3YWxucWxkcXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQzMDMsImV4cCI6MjExMjI5MDMwM30.QDLikc4HnUaw8PE9q-yMlyM9zPIdHCOo8rcRSqRNACw';
@@ -372,11 +372,33 @@ class SupabaseService {
     } catch (_) {}
   }
 
+  static const int maxUploadImageBytes = 3 * 1024 * 1024; // Maksimal 3 MB
+
+  static String? _extractStoragePath(String? publicUrl) {
+    if (publicUrl == null || publicUrl.isEmpty) return null;
+    const marker = '/storage/v1/object/public/report-images/';
+    final idx = publicUrl.indexOf(marker);
+    if (idx == -1) return null;
+    var path = publicUrl.substring(idx + marker.length);
+    final qIdx = path.indexOf('?');
+    if (qIdx != -1) path = path.substring(0, qIdx);
+    return path.isEmpty ? null : Uri.decodeComponent(path);
+  }
+
   static Future<void> deleteReport(String id) async {
     final client = _client;
     if (client == null) return;
     try {
+      final row = await client
+          .from('reports')
+          .select('image_url')
+          .eq('id', id)
+          .maybeSingle();
+      final storagePath = _extractStoragePath(row?['image_url']?.toString());
       await client.from('reports').delete().eq('id', id);
+      if (storagePath != null) {
+        await client.storage.from('report-images').remove([storagePath]);
+      }
     } catch (_) {}
   }
 
@@ -386,7 +408,7 @@ class SupabaseService {
     String fileName,
   ) async {
     final client = _client;
-    if (client == null) return null;
+    if (client == null || bytes.lengthInBytes > maxUploadImageBytes) return null;
     try {
       final cleanName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final path = '${DateTime.now().millisecondsSinceEpoch}_$cleanName';
@@ -406,28 +428,32 @@ class SupabaseService {
     }
   }
 
-  /// Upload foto profil mahasiswa ke Supabase Storage (folder `avatars/`).
+  /// Upload foto profil mahasiswa ke Supabase Storage (1 file tetap per user, overwrite).
   static Future<String?> uploadAvatarImage(
     Uint8List bytes,
     String fileName,
   ) async {
     final client = _client;
-    if (client == null) return null;
+    if (client == null || bytes.lengthInBytes > maxUploadImageBytes) return null;
     try {
       final cleanName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final uid = currentUser?.id ?? 'user';
-      final path = 'avatars/${uid}_${DateTime.now().millisecondsSinceEpoch}_$cleanName';
       final lower = cleanName.toLowerCase();
-      final contentType = lower.endsWith('.png')
+      final ext = lower.endsWith('.png')
+          ? 'png'
+          : (lower.endsWith('.webp') ? 'webp' : 'jpg');
+      final contentType = ext == 'png'
           ? 'image/png'
-          : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+          : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
+      final path = 'avatars/$uid.$ext';
 
       await client.storage.from('report-images').uploadBinary(
             path,
             bytes,
             fileOptions: FileOptions(upsert: true, contentType: contentType),
           );
-      return client.storage.from('report-images').getPublicUrl(path);
+      final publicUrl = client.storage.from('report-images').getPublicUrl(path);
+      return '$publicUrl?v=${DateTime.now().millisecondsSinceEpoch}';
     } catch (_) {
       return null;
     }
