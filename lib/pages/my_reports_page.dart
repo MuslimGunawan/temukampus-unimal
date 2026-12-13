@@ -90,7 +90,25 @@ class MyReportsPage extends StatelessWidget {
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: const Color(0xFF1E3A8A),
-                  child: const Icon(Icons.person_rounded, color: Colors.white, size: 24),
+                  child: (userProfile['avatar_url'] ?? '').trim().isNotEmpty
+                      ? ClipOval(
+                          child: Image.network(
+                            userProfile['avatar_url']!.trim(),
+                            width: 44,
+                            height: 44,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.person_rounded,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                        )
+                      : const Icon(
+                          Icons.person_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

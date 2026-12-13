@@ -13,7 +13,7 @@ class ReportItem {
   final String description;
   final String reporterName;
   final String reporterNim;
-  final String? reporterAvatarUrl;
+  String? reporterAvatarUrl;
   final String contactPhone;
   final String secretPin;
   final IconData icon;

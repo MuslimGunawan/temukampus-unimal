@@ -333,11 +333,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void _updateUserProfile(Map<String, String> profile) {
     final nim = (profile['nim'] ?? '').trim();
+    final avatarUrl = (profile['avatar_url'] ?? '').trim();
     setState(() {
       _userProfile = profile;
       for (final r in _reports) {
-        if (nim.isNotEmpty && r.reporterNim.trim() == nim) {
+        if (r.isMyReport || (nim.isNotEmpty && r.reporterNim.trim() == nim)) {
           r.isMyReport = true;
+          r.reporterAvatarUrl = avatarUrl.isNotEmpty ? avatarUrl : null;
         }
       }
     });
@@ -350,6 +352,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   void _addNewReport(ReportItem newItem) {
+    final avatarUrl = (_userProfile['avatar_url'] ?? '').trim();
+    if ((newItem.reporterAvatarUrl == null || newItem.reporterAvatarUrl!.isEmpty) &&
+        avatarUrl.isNotEmpty) {
+      newItem.reporterAvatarUrl = avatarUrl;
+    }
     setState(() {
       _reports.insert(0, newItem);
       _currentIndex = 0; // Kembali ke feed beranda
