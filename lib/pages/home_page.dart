@@ -474,6 +474,9 @@ class _HomePageState extends State<HomePage> {
     final lostCount = widget.reports
         .where((i) => i.type == ReportType.lost && !i.isResolved)
         .length;
+    final foundCount = widget.reports
+        .where((i) => i.type == ReportType.found && !i.isResolved)
+        .length;
     final resolvedCount = widget.reports.where((i) => i.isResolved).length;
 
     return Scaffold(
@@ -601,12 +604,17 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
-                    Row(
-                      children: [
-                        _buildGlassStatBadge('$lostCount Dicari', const Color(0xFFFCA5A5)),
-                        const SizedBox(width: 6),
-                        _buildGlassStatBadge('$resolvedCount Kembali', const Color(0xFF6EE7B7)),
-                      ],
+                    Flexible(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.end,
+                        children: [
+                          _buildGlassStatBadge('$lostCount Dicari', const Color(0xFFFCA5A5)),
+                          _buildGlassStatBadge('$foundCount Temuan', const Color(0xFF93C5FD)),
+                          _buildGlassStatBadge('$resolvedCount Kembali', const Color(0xFF6EE7B7)),
+                        ],
+                      ),
                     ),
                   ],
                 ),
