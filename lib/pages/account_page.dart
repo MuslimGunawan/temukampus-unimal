@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/report_item.dart';
 import '../services/supabase_service.dart';
 import '../widgets/app_modal.dart';
+import '../widgets/photo_editor_dialog.dart';
 
 class AccountPage extends StatelessWidget {
   final bool isDarkMode;
@@ -42,108 +44,290 @@ class AccountPage extends StatelessWidget {
     final prodiCtrl = TextEditingController(text: userProfile['prodi'] ?? '');
     final phoneCtrl = TextEditingController(text: userProfile['phone'] ?? '');
     final formKey = GlobalKey<FormState>();
+    var avatarUrl = (userProfile['avatar_url'] ?? '').trim();
+    var isUploadingAvatar = false;
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.badge_rounded, size: 34, color: Color(0xFF0D9488)),
-        title: const Text(
-          'Edit Biodata Mahasiswa',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-        ),
-        content: SingleChildScrollView(
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama Lengkap *',
-                    hintText: 'Masukkan nama lengkap',
-                    prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
-                  ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: nimCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'NIM *',
-                    hintText: 'Masukkan NIM Anda',
-                    prefixIcon: Icon(Icons.numbers_rounded, size: 18),
-                  ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'NIM wajib diisi' : null,
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: prodiCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Program Studi',
-                    hintText: 'Contoh: Teknik Informatika',
-                    prefixIcon: Icon(Icons.school_outlined, size: 18),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'No. WhatsApp *',
-                    hintText: '08xxxxxxxxxx',
-                    prefixIcon: Icon(Icons.phone_outlined, size: 18),
-                  ),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return 'No. WhatsApp wajib diisi';
-                    }
-                    final clean = v.replaceAll(RegExp(r'[^0-9]'), '');
-                    if (clean.length < 9 || clean.length > 14) {
-                      return 'Nomor HP tidak valid (9-14 digit)';
-                    }
-                    return null;
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF0D9488),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              if (!formKey.currentState!.validate()) return;
-              final updated = {
-                'name': nameCtrl.text.trim(),
-                'nim': nimCtrl.text.trim(),
-                'prodi': prodiCtrl.text.trim(),
-                'phone': phoneCtrl.text.trim(),
-                'email': userProfile['email'] ?? '',
-                'role': userProfile['role'] ?? (_isAdmin ? 'admin' : 'student'),
-              };
-              Navigator.pop(ctx);
-              onSaveProfile?.call(updated);
-              AppModal.showNotification(
-                context,
-                title: 'Biodata Disimpan!',
-                message: 'Profil mahasiswa Anda berhasil diperbarui dan disinkronkan.',
-                type: AppModalType.success,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          Future<void> pickAndUploadAvatar() async {
+            try {
+              final picker = ImagePicker();
+              final picked = await picker.pickImage(
+                source: ImageSource.gallery,
+                maxWidth: 1024,
+                maxHeight: 1024,
+                imageQuality: 85,
               );
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+              if (picked == null || !ctx.mounted) return;
+              final rawBytes = await picked.readAsBytes();
+              if (!ctx.mounted) return;
+              final editedBytes = await PhotoEditorDialog.show(ctx, rawBytes);
+              if (editedBytes == null || !ctx.mounted) return;
+
+              setDialogState(() => isUploadingAvatar = true);
+              final uploadedUrl = await SupabaseService.uploadAvatarImage(
+                editedBytes,
+                'avatar_${DateTime.now().millisecondsSinceEpoch}.png',
+              );
+              if (!ctx.mounted) return;
+              setDialogState(() {
+                isUploadingAvatar = false;
+                if (uploadedUrl != null && uploadedUrl.isNotEmpty) {
+                  avatarUrl = uploadedUrl;
+                }
+              });
+
+              if (uploadedUrl == null || uploadedUrl.isEmpty) {
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(
+                      content: Text('Gagal mengunggah foto profil. Coba lagi.'),
+                    ),
+                  );
+                }
+              }
+            } catch (_) {
+              if (ctx.mounted) {
+                setDialogState(() => isUploadingAvatar = false);
+              }
+            }
+          }
+
+          final currentName = (nameCtrl.text.trim().isNotEmpty)
+              ? nameCtrl.text.trim()
+              : (userProfile['name']?.trim().isNotEmpty == true
+                  ? userProfile['name']!.trim()
+                  : 'M');
+
+          return AlertDialog(
+            icon: const Icon(Icons.badge_rounded, size: 34, color: Color(0xFF0D9488)),
+            title: const Text(
+              'Edit Biodata Mahasiswa',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+            content: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Column(
+                        children: [
+                          GestureDetector(
+                            onTap: isUploadingAvatar ? null : pickAndUploadAvatar,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Container(
+                                  width: 78,
+                                  height: 78,
+                                  decoration: const BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [Color(0xFF1E3A8A), Color(0xFF0D9488)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: avatarUrl.isNotEmpty
+                                      ? ClipOval(
+                                          child: Image.network(
+                                            avatarUrl,
+                                            width: 78,
+                                            height: 78,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Center(
+                                              child: Text(
+                                                currentName[0].toUpperCase(),
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 28,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      : Center(
+                                          child: Text(
+                                            currentName[0].toUpperCase(),
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 28,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                ),
+                                if (isUploadingAvatar)
+                                  Container(
+                                    width: 78,
+                                    height: 78,
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.45),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Center(
+                                      child: SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0D9488),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt_rounded,
+                                      size: 13,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton.icon(
+                                onPressed:
+                                    isUploadingAvatar ? null : pickAndUploadAvatar,
+                                icon: const Icon(Icons.photo_library_outlined, size: 15),
+                                label: Text(
+                                  avatarUrl.isEmpty ? 'Tambah Foto' : 'Ganti Foto',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              if (avatarUrl.isNotEmpty)
+                                TextButton(
+                                  onPressed: isUploadingAvatar
+                                      ? null
+                                      : () => setDialogState(() => avatarUrl = ''),
+                                  child: const Text(
+                                    'Hapus',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFFEF4444),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama Lengkap *',
+                        hintText: 'Masukkan nama lengkap',
+                        prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: nimCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'NIM *',
+                        hintText: 'Masukkan NIM Anda',
+                        prefixIcon: Icon(Icons.numbers_rounded, size: 18),
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'NIM wajib diisi' : null,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: prodiCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Program Studi',
+                        hintText: 'Contoh: Teknik Informatika',
+                        prefixIcon: Icon(Icons.school_outlined, size: 18),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'No. WhatsApp *',
+                        hintText: '08xxxxxxxxxx',
+                        prefixIcon: Icon(Icons.phone_outlined, size: 18),
+                      ),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return 'No. WhatsApp wajib diisi';
+                        }
+                        final clean = v.replaceAll(RegExp(r'[^0-9]'), '');
+                        if (clean.length < 9 || clean.length > 14) {
+                          return 'Nomor HP tidak valid (9-14 digit)';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D9488),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: isUploadingAvatar
+                    ? null
+                    : () {
+                        if (!formKey.currentState!.validate()) return;
+                        final updated = {
+                          'name': nameCtrl.text.trim(),
+                          'nim': nimCtrl.text.trim(),
+                          'prodi': prodiCtrl.text.trim(),
+                          'phone': phoneCtrl.text.trim(),
+                          'email': userProfile['email'] ?? '',
+                          'role': userProfile['role'] ?? (_isAdmin ? 'admin' : 'student'),
+                          'avatar_url': avatarUrl,
+                        };
+                        Navigator.pop(ctx);
+                        onSaveProfile?.call(updated);
+                        AppModal.showNotification(
+                          context,
+                          title: 'Biodata Disimpan!',
+                          message: 'Profil & foto mahasiswa Anda berhasil diperbarui dan disinkronkan.',
+                          type: AppModalType.success,
+                        );
+                      },
+                child: const Text('Simpan'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -533,16 +717,35 @@ class AccountPage extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            child: Center(
-                              child: Text(
-                                displayName[0].toUpperCase(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
+                            child: (userProfile['avatar_url'] ?? '').trim().isNotEmpty
+                                ? ClipOval(
+                                    child: Image.network(
+                                      userProfile['avatar_url']!.trim(),
+                                      width: 82,
+                                      height: 82,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Center(
+                                        child: Text(
+                                          displayName[0].toUpperCase(),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 32,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : Center(
+                                    child: Text(
+                                      displayName[0].toUpperCase(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 32,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
                           ),
                           Positioned(
                             bottom: 0,

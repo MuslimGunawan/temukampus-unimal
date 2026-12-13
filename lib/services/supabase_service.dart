@@ -6,7 +6,7 @@ import '../models/report_item.dart';
 
 /// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
-  static const String currentAppVersion = '3.2.0';
+  static const String currentAppVersion = '3.3.0';
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbXFybGRnaHN3YWxucWxkcXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQzMDMsImV4cCI6MjExMjI5MDMwM30.QDLikc4HnUaw8PE9q-yMlyM9zPIdHCOo8rcRSqRNACw';
@@ -151,6 +151,7 @@ class SupabaseService {
           'phone': row['phone']?.toString() ?? '',
           'email': email,
           'role': effectiveRole,
+          'avatar_url': row['avatar_url']?.toString() ?? '',
         };
       }
       final meta = user.userMetadata;
@@ -381,6 +382,33 @@ class SupabaseService {
     }
   }
 
+  /// Upload foto profil mahasiswa ke Supabase Storage (folder `avatars/`).
+  static Future<String?> uploadAvatarImage(
+    Uint8List bytes,
+    String fileName,
+  ) async {
+    final client = _client;
+    if (client == null) return null;
+    try {
+      final cleanName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final uid = currentUser?.id ?? 'user';
+      final path = 'avatars/${uid}_${DateTime.now().millisecondsSinceEpoch}_$cleanName';
+      final lower = cleanName.toLowerCase();
+      final contentType = lower.endsWith('.png')
+          ? 'image/png'
+          : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+
+      await client.storage.from('report-images').uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(upsert: true, contentType: contentType),
+          );
+      return client.storage.from('report-images').getPublicUrl(path);
+    } catch (_) {
+      return null;
+    }
+  }
+
   // =========================================================================
   // SINKRONISASI BIODATA ANTAR PERANGKAT BERBASIS NIM
   // =========================================================================
@@ -396,6 +424,8 @@ class SupabaseService {
         'name': (profile['name'] ?? '').trim(),
         'prodi': (profile['prodi'] ?? '').trim(),
         'phone': (profile['phone'] ?? '').trim(),
+        if (profile.containsKey('avatar_url'))
+          'avatar_url': (profile['avatar_url'] ?? '').trim(),
         'updated_at': DateTime.now().toIso8601String(),
       });
     } catch (_) {}
@@ -427,6 +457,7 @@ class SupabaseService {
         'prodi': row['prodi']?.toString() ?? '',
         'phone': row['phone']?.toString() ?? '',
         'pin': storedPin,
+        'avatar_url': row['avatar_url']?.toString() ?? '',
       };
     } catch (_) {
       return null;
