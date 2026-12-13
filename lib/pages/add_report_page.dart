@@ -1,6 +1,9 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/report_item.dart';
 import '../data/sample_data.dart';
+import '../services/supabase_service.dart';
 import '../widgets/app_modal.dart';
 
 class AddReportPage extends StatefulWidget {
@@ -38,6 +41,10 @@ class _AddReportPageState extends State<AddReportPage> {
   final _imageUrlController = TextEditingController();
 
   bool _obscurePin = true;
+  bool _useLocalPhoto = true;
+  Uint8List? _pickedImageBytes;
+  String? _pickedImageName;
+  bool _isUploading = false;
 
   bool get _isEditMode => widget.existingItem != null;
 
@@ -152,11 +159,58 @@ class _AddReportPageState extends State<AddReportPage> {
     return null;
   }
 
+  Future<void> _pickFromGallery() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 82,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _pickedImageBytes = bytes;
+        _pickedImageName = picked.name;
+      });
+    } catch (_) {
+      if (mounted) {
+        AppModal.showNotification(
+          context,
+          title: 'Gagal Membuka Galeri',
+          message: 'Pastikan izin akses foto/galeri telah diberikan.',
+          type: AppModalType.warning,
+        );
+      }
+    }
+  }
+
   Future<void> _submitForm() async {
     if (_formKey.currentState!.validate()) {
-      final imgUrl = _imageUrlController.text.trim().isNotEmpty
-          ? _imageUrlController.text.trim()
-          : null;
+      String? imgUrl;
+      if (_useLocalPhoto && _pickedImageBytes != null) {
+        setState(() => _isUploading = true);
+        imgUrl = await SupabaseService.uploadReportImage(
+          _pickedImageBytes!,
+          _pickedImageName ?? 'foto_barang.jpg',
+        );
+        if (!mounted) return;
+        setState(() => _isUploading = false);
+        if (imgUrl == null) {
+          AppModal.showNotification(
+            context,
+            title: 'Gagal Mengunggah Foto',
+            message:
+                'Foto dari galeri gagal diunggah ke server. Periksa koneksi internet Anda lalu coba lagi.',
+            type: AppModalType.warning,
+          );
+          return;
+        }
+      } else if (!_useLocalPhoto && _imageUrlController.text.trim().isNotEmpty) {
+        imgUrl = _imageUrlController.text.trim();
+      } else if (_isEditMode) {
+        imgUrl = widget.existingItem?.imageUrl;
+      }
 
       final existing = widget.existingItem;
       final newItem = ReportItem(
@@ -550,16 +604,85 @@ class _AddReportPageState extends State<AddReportPage> {
             const SizedBox(height: 14),
 
             // ===============================================================
-            // KELOMPOK 4: FOTO BARANG (ATURAN WEB JELAS & BEBAS TEMPLATE)
+            // KELOMPOK 4: FOTO BARANG (GALERI LOKAL ATAU URL WEB)
             // ===============================================================
             _buildCardGroup(
-              title: '4. Foto Barang via URL Web (Opsional)',
+              title: '4. Foto Barang (Opsional)',
               icon: Icons.photo_camera_rounded,
               isDark: isDark,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Kotak Aturan Jelas Memasukkan Gambar dari Web
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: true,
+                        label: Text('Galeri / Lokal'),
+                        icon: Icon(Icons.photo_library_rounded, size: 17),
+                      ),
+                      ButtonSegment(
+                        value: false,
+                        label: Text('URL Web'),
+                        icon: Icon(Icons.link_rounded, size: 17),
+                      ),
+                    ],
+                    selected: {_useLocalPhoto},
+                    onSelectionChanged: (sel) {
+                      setState(() => _useLocalPhoto = sel.first);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  if (_useLocalPhoto) ...[
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: _pickFromGallery,
+                      icon: const Icon(Icons.add_photo_alternate_rounded),
+                      label: Text(
+                        _pickedImageBytes == null
+                            ? 'Pilih Foto dari Galeri / File'
+                            : 'Ganti Foto (${_pickedImageName ?? "Terpilih"})',
+                      ),
+                    ),
+                    if (_pickedImageBytes != null) ...[
+                      const SizedBox(height: 12),
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.memory(
+                              _pickedImageBytes!,
+                              width: double.infinity,
+                              height: 150,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: IconButton.filled(
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.black54,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                setState(() {
+                                  _pickedImageBytes = null;
+                                  _pickedImageName = null;
+                                });
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ] else ...[
+                    // Kotak Aturan Jelas Memasukkan Gambar dari Web
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -684,6 +807,7 @@ class _AddReportPageState extends State<AddReportPage> {
                       ),
                     ),
                   ],
+                  ],
                 ],
               ),
             ),
@@ -785,12 +909,23 @@ class _AddReportPageState extends State<AddReportPage> {
                   borderRadius: BorderRadius.circular(16),
                 ),
               ),
-              onPressed: _submitForm,
-              icon: Icon(_isEditMode ? Icons.save_rounded : Icons.send_rounded),
+              onPressed: _isUploading ? null : _submitForm,
+              icon: _isUploading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(_isEditMode ? Icons.save_rounded : Icons.send_rounded),
               label: Text(
-                _isEditMode
-                    ? 'Simpan Perubahan Laporan'
-                    : 'Publikasikan Laporan Sekarang',
+                _isUploading
+                    ? 'Mengunggah Foto...'
+                    : (_isEditMode
+                        ? 'Simpan Perubahan Laporan'
+                        : 'Publikasikan Laporan Sekarang'),
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),

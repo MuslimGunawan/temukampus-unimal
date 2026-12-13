@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -5,7 +6,7 @@ import '../models/report_item.dart';
 
 /// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
-  static const String currentAppVersion = '3.0.0';
+  static const String currentAppVersion = '3.1.0';
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbXFybGRnaHN3YWxucWxkcXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQzMDMsImV4cCI6MjExMjI5MDMwM30.QDLikc4HnUaw8PE9q-yMlyM9zPIdHCOo8rcRSqRNACw';
@@ -352,6 +353,32 @@ class SupabaseService {
     try {
       await client.from('reports').delete().eq('id', id);
     } catch (_) {}
+  }
+
+  /// Upload foto barang dari galeri/perangkat ke Supabase Storage bucket `report-images`.
+  static Future<String?> uploadReportImage(
+    Uint8List bytes,
+    String fileName,
+  ) async {
+    final client = _client;
+    if (client == null) return null;
+    try {
+      final cleanName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final path = '${DateTime.now().millisecondsSinceEpoch}_$cleanName';
+      final lower = cleanName.toLowerCase();
+      final contentType = lower.endsWith('.png')
+          ? 'image/png'
+          : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+
+      await client.storage.from('report-images').uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(upsert: true, contentType: contentType),
+          );
+      return client.storage.from('report-images').getPublicUrl(path);
+    } catch (_) {
+      return null;
+    }
   }
 
   // =========================================================================
