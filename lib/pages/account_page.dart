@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/report_item.dart';
+import '../services/supabase_service.dart';
 import '../widgets/app_modal.dart';
 
 class AccountPage extends StatelessWidget {
@@ -779,6 +780,63 @@ class AccountPage extends StatelessWidget {
                         ),
                         value: isDarkMode,
                         onChanged: onToggleDarkMode,
+                      ),
+                      Divider(
+                        height: 1,
+                        color: isDark ? const Color(0xFF262A36) : const Color(0xFFE2E8F0),
+                      ),
+                      ListTile(
+                        onTap: () async {
+                          final res = await SupabaseService.checkForUpdate();
+                          if (!context.mounted) return;
+                          if (res == null) {
+                            AppModal.showNotification(
+                              context,
+                              title: 'Gagal Mengecek Pembaruan',
+                              message:
+                                  'Pastikan perangkat terhubung ke internet lalu coba lagi.',
+                              type: AppModalType.warning,
+                            );
+                            return;
+                          }
+                          if (res.hasUpdate) {
+                            AppModal.showUpdateDialog(
+                              context,
+                              currentVersion: SupabaseService.currentAppVersion,
+                              latestVersion: res.latestVersion,
+                              apkUrl: res.apkUrl,
+                              changelog: res.changelog,
+                            );
+                          } else {
+                            AppModal.showNotification(
+                              context,
+                              title: 'Aplikasi Sudah Terbaru!',
+                              message:
+                                  'Anda sedang menggunakan TemuKampus UNIMAL versi ${SupabaseService.currentAppVersion} (versi paling baru).',
+                              type: AppModalType.success,
+                            );
+                          }
+                        },
+                        leading: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E3A8A).withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.system_update_rounded,
+                            color: Color(0xFF1E3A8A),
+                          ),
+                        ),
+                        title: const Text(
+                          'Cek Pembaruan Aplikasi',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                        subtitle: const Text(
+                          'Versi terpasang: ${SupabaseService.currentAppVersion}',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
                       ),
                       Divider(
                         height: 1,

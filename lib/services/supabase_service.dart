@@ -5,6 +5,7 @@ import '../models/report_item.dart';
 
 /// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
+  static const String currentAppVersion = '3.0.0';
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbXFybGRnaHN3YWxucWxkcXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQzMDMsImV4cCI6MjExMjI5MDMwM30.QDLikc4HnUaw8PE9q-yMlyM9zPIdHCOo8rcRSqRNACw';
@@ -392,6 +393,44 @@ class SupabaseService {
         'phone': row['phone']?.toString() ?? '',
         'pin': storedPin,
       };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _isNewerVersion(String latest, String current) {
+    final lParts = latest.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    final cParts = current.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    final maxLen = lParts.length > cParts.length ? lParts.length : cParts.length;
+    for (int i = 0; i < maxLen; i++) {
+      final l = i < lParts.length ? lParts[i] : 0;
+      final c = i < cParts.length ? cParts[i] : 0;
+      if (l > c) return true;
+      if (l < c) return false;
+    }
+    return false;
+  }
+
+  static Future<({bool hasUpdate, String latestVersion, String apkUrl, String changelog})?>
+      checkForUpdate() async {
+    final client = _client;
+    if (client == null) return null;
+    try {
+      final row = await client
+          .from('app_version')
+          .select()
+          .eq('id', 1)
+          .maybeSingle();
+      if (row == null) return null;
+      final latest = row['latest_version']?.toString().trim() ?? currentAppVersion;
+      final apkUrl = row['apk_url']?.toString().trim() ?? '';
+      final changelog = row['changelog']?.toString().trim() ?? '';
+      return (
+        hasUpdate: _isNewerVersion(latest, currentAppVersion) && apkUrl.isNotEmpty,
+        latestVersion: latest,
+        apkUrl: apkUrl,
+        changelog: changelog,
+      );
     } catch (_) {
       return null;
     }

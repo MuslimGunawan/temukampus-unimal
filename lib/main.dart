@@ -11,6 +11,7 @@ import 'pages/add_report_page.dart';
 import 'pages/account_page.dart';
 import 'pages/splash_page.dart';
 import 'pages/auth_page.dart';
+import 'widgets/app_modal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -262,6 +263,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _bgAsset = _bgAssets[Random().nextInt(_bgAssets.length)];
     _loadStoredData();
     _subscribeRealtime();
+    _checkUpdateOnStartup();
+  }
+
+  Future<void> _checkUpdateOnStartup() async {
+    final res = await SupabaseService.checkForUpdate();
+    if (!mounted || res == null || !res.hasUpdate) return;
+    AppModal.showUpdateDialog(
+      context,
+      currentVersion: SupabaseService.currentAppVersion,
+      latestVersion: res.latestVersion,
+      apkUrl: res.apkUrl,
+      changelog: res.changelog,
+    );
   }
 
   @override
