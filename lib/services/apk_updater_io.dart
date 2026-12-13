@@ -51,6 +51,15 @@ Future<ApkUpdateResult> downloadAndInstallApk({
 
     final totalBytes = response.contentLength ?? 0;
     final dir = Directory.systemTemp;
+    try {
+      await for (final entity in dir.list()) {
+        if (entity is File &&
+            entity.path.split('/').last.startsWith('temukampus-v') &&
+            entity.path.endsWith('.apk')) {
+          await entity.delete();
+        }
+      }
+    } catch (_) {}
     final safeVersion = version.replaceAll(RegExp(r'[^0-9A-Za-z._-]'), '_');
     apkFile = File('${dir.path}/temukampus-v$safeVersion.apk');
     if (await apkFile.exists()) {
