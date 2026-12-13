@@ -5,6 +5,7 @@ import '../models/report_item.dart';
 import '../data/sample_data.dart';
 import '../services/supabase_service.dart';
 import '../widgets/app_modal.dart';
+import '../widgets/photo_editor_dialog.dart';
 
 class AddReportPage extends StatefulWidget {
   final Function(ReportItem) onAddReport;
@@ -167,10 +168,12 @@ class _AddReportPageState extends State<AddReportPage> {
         imageQuality: 82,
       );
       if (picked == null) return;
-      final bytes = await picked.readAsBytes();
+      final rawBytes = await picked.readAsBytes();
       if (!mounted) return;
+      final editedBytes = await PhotoEditorDialog.show(context, rawBytes);
+      if (editedBytes == null || !mounted) return;
       setState(() {
-        _pickedImageBytes = bytes;
+        _pickedImageBytes = editedBytes;
         _pickedImageName = picked.name;
       });
     } catch (_) {
