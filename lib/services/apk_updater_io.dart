@@ -36,66 +36,82 @@ Future<ApkUpdateResult> downloadAndInstallApk({
 
   final client = http.Client();
   IOSink? sink;
-  File? apkFile;
 
   try {
-    final request = http.Request('GET', uri);
-    final response = await client.send(request);
+    final cachePath = await _updaterChannel.invokeMethod<String>('getCacheDir');
+    final dir = Directory(
+      (cachePath != null && cachePath.isNotEmpty)
+          ? cachePath
+          : Directory.systemTemp.path,
+    );
+    final safeVersion = version.replaceAll(RegExp(r'[^0-9A-Za-z._-]'), '_');
+    final apkFile = File('${dir.path}/temukampus-v$safeVersion.apk');
+    final partFile = File('${dir.path}/temukampus-v$safeVersion.apk.part');
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      return ApkUpdateResult(
-        success: false,
-        message: 'Gagal mengunduh APK (HTTP ${response.statusCode}).',
-      );
-    }
-
-    final totalBytes = response.contentLength ?? 0;
-    final dir = Directory.systemTemp;
     try {
       await for (final entity in dir.list()) {
-        if (entity is File &&
-            entity.path.split('/').last.startsWith('temukampus-v') &&
-            entity.path.endsWith('.apk')) {
-          await entity.delete();
+        if (entity is File) {
+          final name = entity.path.split(Platform.pathSeparator).last;
+          if (name.startsWith('temukampus-v') &&
+              (name.endsWith('.apk') || name.endsWith('.part')) &&
+              entity.path != apkFile.path) {
+            await entity.delete();
+          }
         }
       }
     } catch (_) {}
-    final safeVersion = version.replaceAll(RegExp(r'[^0-9A-Za-z._-]'), '_');
-    apkFile = File('${dir.path}/temukampus-v$safeVersion.apk');
-    if (await apkFile.exists()) {
-      await apkFile.delete();
-    }
 
-    final fileSink = apkFile.openWrite();
-    sink = fileSink;
-    var receivedBytes = 0;
+    if (!await apkFile.exists() || await apkFile.length() < 100000) {
+      if (await partFile.exists()) {
+        await partFile.delete();
+      }
+      final request = http.Request('GET', uri);
+      final response = await client.send(request);
 
-    await for (final chunk in response.stream) {
-      if (isCancelled != null && isCancelled()) {
-        await fileSink.close();
-        sink = null;
-        if (await apkFile.exists()) {
-          await apkFile.delete();
-        }
-        return const ApkUpdateResult(
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return ApkUpdateResult(
           success: false,
-          message: 'Pengunduhan dibatalkan.',
+          message: 'Gagal mengunduh APK (HTTP ${response.statusCode}).',
         );
       }
-      fileSink.add(chunk);
-      receivedBytes += chunk.length;
-      onProgress(receivedBytes, totalBytes);
-    }
 
-    await fileSink.flush();
-    await fileSink.close();
-    sink = null;
+      final totalBytes = response.contentLength ?? 0;
+      final fileSink = partFile.openWrite();
+      sink = fileSink;
+      var receivedBytes = 0;
 
-    if (receivedBytes < 100000) {
-      return const ApkUpdateResult(
-        success: false,
-        message: 'File APK yang diunduh tidak lengkap atau rusak.',
-      );
+      await for (final chunk in response.stream) {
+        if (isCancelled != null && isCancelled()) {
+          await fileSink.close();
+          sink = null;
+          if (await partFile.exists()) {
+            await partFile.delete();
+          }
+          return const ApkUpdateResult(
+            success: false,
+            message: 'Pengunduhan dibatalkan.',
+          );
+        }
+        fileSink.add(chunk);
+        receivedBytes += chunk.length;
+        onProgress(receivedBytes, totalBytes);
+      }
+
+      await fileSink.flush();
+      await fileSink.close();
+      sink = null;
+
+      if (receivedBytes < 100000) {
+        return const ApkUpdateResult(
+          success: false,
+          message: 'File APK yang diunduh tidak lengkap atau rusak.',
+        );
+      }
+
+      if (await apkFile.exists()) {
+        await apkFile.delete();
+      }
+      await partFile.rename(apkFile.path);
     }
 
     final status = await _updaterChannel.invokeMethod<String>(
