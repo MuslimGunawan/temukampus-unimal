@@ -54,11 +54,15 @@ class SupabaseService {
       );
       return null;
     } on AuthException catch (e) {
-      if (e.message.toLowerCase().contains('invalid login')) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('invalid login')) {
         return 'Email atau password salah.';
       }
-      if (e.message.toLowerCase().contains('email not confirmed')) {
+      if (msg.contains('email not confirmed')) {
         return 'Email belum dikonfirmasi. Cek kotak masuk / folder spam email Anda.';
+      }
+      if (msg.contains('socketexception') || msg.contains('failed host lookup')) {
+        return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
       }
       return e.message;
     } catch (_) {
@@ -103,8 +107,12 @@ class SupabaseService {
       }
       return (error: null, needsConfirm: res.session == null);
     } on AuthException catch (e) {
-      if (e.message.toLowerCase().contains('already registered')) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('already registered')) {
         return (error: 'Email ini sudah terdaftar. Silakan masuk.', needsConfirm: false);
+      }
+      if (msg.contains('socketexception') || msg.contains('failed host lookup')) {
+        return (error: 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.', needsConfirm: false);
       }
       return (error: e.message, needsConfirm: false);
     } catch (_) {
