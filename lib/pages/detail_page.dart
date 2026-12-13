@@ -1100,16 +1100,36 @@ class _DetailPageState extends State<DetailPage> {
                         CircleAvatar(
                           radius: 22,
                           backgroundColor: const Color(0xFF1E3A8A).withValues(alpha: 0.12),
-                          child: Text(
-                            _currentItem.reporterName.isNotEmpty
-                                ? _currentItem.reporterName[0].toUpperCase()
-                                : '?',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1E3A8A),
-                            ),
-                          ),
+                          child: (_currentItem.reporterAvatarUrl != null &&
+                                  _currentItem.reporterAvatarUrl!.isNotEmpty)
+                              ? ClipOval(
+                                  child: Image.network(
+                                    _currentItem.reporterAvatarUrl!,
+                                    width: 44,
+                                    height: 44,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Text(
+                                      _currentItem.reporterName.isNotEmpty
+                                          ? _currentItem.reporterName[0].toUpperCase()
+                                          : '?',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF1E3A8A),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  _currentItem.reporterName.isNotEmpty
+                                      ? _currentItem.reporterName[0].toUpperCase()
+                                      : '?',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1E3A8A),
+                                  ),
+                                ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(

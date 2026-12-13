@@ -425,16 +425,40 @@ class ReportCard extends StatelessWidget {
                                       backgroundColor: isDark
                                           ? const Color(0xFF334155)
                                           : const Color(0xFFE2E8F0),
-                                      child: Text(
-                                        item.reporterName.isNotEmpty
-                                            ? item.reporterName[0].toUpperCase()
-                                            : '?',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: isDark ? Colors.white : const Color(0xFF1E3A8A),
-                                        ),
-                                      ),
+                                      child: (item.reporterAvatarUrl != null &&
+                                              item.reporterAvatarUrl!.isNotEmpty)
+                                          ? ClipOval(
+                                              child: Image.network(
+                                                item.reporterAvatarUrl!,
+                                                width: 24,
+                                                height: 24,
+                                                fit: BoxFit.cover,
+                                                errorBuilder: (_, __, ___) => Text(
+                                                  item.reporterName.isNotEmpty
+                                                      ? item.reporterName[0].toUpperCase()
+                                                      : '?',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: isDark
+                                                        ? Colors.white
+                                                        : const Color(0xFF1E3A8A),
+                                                  ),
+                                                ),
+                                              ),
+                                            )
+                                          : Text(
+                                              item.reporterName.isNotEmpty
+                                                  ? item.reporterName[0].toUpperCase()
+                                                  : '?',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF1E3A8A),
+                                              ),
+                                            ),
                                     ),
                                     const SizedBox(width: 7),
                                     Flexible(

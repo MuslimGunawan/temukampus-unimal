@@ -6,7 +6,7 @@ import '../models/report_item.dart';
 
 /// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
-  static const String currentAppVersion = '3.3.1';
+  static const String currentAppVersion = '3.3.2';
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbXFybGRnaHN3YWxucWxkcXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQzMDMsImV4cCI6MjExMjI5MDMwM30.QDLikc4HnUaw8PE9q-yMlyM9zPIdHCOo8rcRSqRNACw';
@@ -225,8 +225,9 @@ class SupabaseService {
     Map<String, dynamic> row,
     Set<String> myIds,
     Set<String> bookmarkIds,
-    String currentNim,
-  ) {
+    String currentNim, [
+    Map<String, String> avatarByNim = const {},
+  ]) {
     final id = row['id'] as String;
     final category = row['category'] as String? ?? 'Lainnya';
     final repNim = (row['reporter_nim'] as String? ?? '').trim();
@@ -247,6 +248,7 @@ class SupabaseService {
       description: row['description'] as String? ?? '',
       reporterName: row['reporter_name'] as String? ?? '',
       reporterNim: repNim,
+      reporterAvatarUrl: avatarByNim[repNim],
       contactPhone: row['contact_phone'] as String? ?? '',
       secretPin: row['secret_pin'] as String? ?? '',
       icon: _iconFromCategory(category),
@@ -295,6 +297,25 @@ class SupabaseService {
     };
   }
 
+  static Future<Map<String, String>> _fetchAvatarMap() async {
+    final client = _client;
+    if (client == null) return const {};
+    try {
+      final rows = await client.from('profiles').select('nim, avatar_url');
+      final map = <String, String>{};
+      for (final r in rows as List) {
+        final nim = (r['nim']?.toString() ?? '').trim();
+        final url = (r['avatar_url']?.toString() ?? '').trim();
+        if (nim.isNotEmpty && url.isNotEmpty) {
+          map[nim] = url;
+        }
+      }
+      return map;
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// Ambil semua laporan dari Supabase (diurutkan terbaru).
   static Future<List<ReportItem>?> fetchReports({String currentNim = ''}) async {
     final client = _client;
@@ -306,9 +327,10 @@ class SupabaseService {
           .order('created_at', ascending: false);
       final myIds = await _loadLocalSet(_myIdsKey);
       final bookmarkIds = await _loadLocalSet(_bookmarksKey);
+      final avatarByNim = await _fetchAvatarMap();
       return (rows as List)
-          .map((r) => _fromRow(
-              r as Map<String, dynamic>, myIds, bookmarkIds, currentNim.trim()))
+          .map((r) => _fromRow(r as Map<String, dynamic>, myIds, bookmarkIds,
+              currentNim.trim(), avatarByNim))
           .toList();
     } catch (_) {
       return null;
@@ -327,9 +349,11 @@ class SupabaseService {
           .asyncMap((rows) async {
             final myIds = await _loadLocalSet(_myIdsKey);
             final bookmarkIds = await _loadLocalSet(_bookmarksKey);
+            final avatarByNim = await _fetchAvatarMap();
             final currentNim = getNim().trim();
             return rows
-                .map((r) => _fromRow(r, myIds, bookmarkIds, currentNim))
+                .map((r) => _fromRow(
+                    r, myIds, bookmarkIds, currentNim, avatarByNim))
                 .toList();
           });
     } catch (_) {

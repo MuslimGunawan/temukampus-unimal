@@ -13,6 +13,7 @@ class ReportItem {
   final String description;
   final String reporterName;
   final String reporterNim;
+  final String? reporterAvatarUrl;
   final String contactPhone;
   final String secretPin;
   final IconData icon;
@@ -39,6 +40,7 @@ class ReportItem {
     required this.description,
     required this.reporterName,
     this.reporterNim = '',
+    this.reporterAvatarUrl,
     required this.contactPhone,
     required this.secretPin,
     required this.icon,
