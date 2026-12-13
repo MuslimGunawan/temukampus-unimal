@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
-import 'package:path_provider/path_provider.dart';
 
 class ApkUpdateResult {
   const ApkUpdateResult({required this.success, this.message});
@@ -49,7 +48,7 @@ Future<ApkUpdateResult> downloadAndInstallApk({
     }
 
     final totalBytes = response.contentLength ?? 0;
-    final dir = await getTemporaryDirectory();
+    final dir = Directory.systemTemp;
     final safeVersion = version.replaceAll(RegExp(r'[^0-9A-Za-z._-]'), '_');
     apkFile = File('${dir.path}/temukampus-v$safeVersion.apk');
     if (await apkFile.exists()) {
