@@ -6,7 +6,7 @@ import '../models/report_item.dart';
 
 /// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
-  static const String currentAppVersion = '3.6.2';
+  static const String currentAppVersion = '3.6.3';
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbXFybGRnaHN3YWxucWxkcXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQzMDMsImV4cCI6MjExMjI5MDMwM30.QDLikc4HnUaw8PE9q-yMlyM9zPIdHCOo8rcRSqRNACw';
@@ -290,7 +290,7 @@ class SupabaseService {
       'description': item.description,
       'reporter_name': item.reporterName,
       'reporter_nim': item.reporterNim,
-      if (currentUser?.id != null) 'user_id': currentUser!.id,
+      if (item.isMyReport && currentUser?.id != null) 'user_id': currentUser!.id,
       'contact_phone': item.contactPhone,
       'secret_pin': item.secretPin,
       'image_url': item.imageUrl,
