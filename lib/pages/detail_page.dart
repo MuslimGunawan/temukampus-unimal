@@ -1262,39 +1262,98 @@ class _DetailPageState extends State<DetailPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (_currentItem.handoverZone != null &&
-                              _currentItem.handoverLat != null &&
-                              _currentItem.handoverLng != null)
-                            _buildGpsZoneCard(
-                              roleLabel: 'Check-in Pelapor (${_currentItem.reporterName})',
-                              zone: _currentItem.handoverZone!,
-                              lat: _currentItem.handoverLat!,
-                              lng: _currentItem.handoverLng!,
-                            ),
-                          if (_currentItem.claimerZone != null &&
-                              _currentItem.claimerLat != null &&
-                              _currentItem.claimerLng != null)
-                            _buildGpsZoneCard(
-                              roleLabel:
-                                  'Check-in Pengklaim (${(_currentItem.claimerName ?? '').isNotEmpty ? _currentItem.claimerName : "Pihak Kedua"}${(_currentItem.claimerNim ?? '').isNotEmpty ? " • ${_currentItem.claimerNim}" : ""})',
-                              zone: _currentItem.claimerZone!,
-                              lat: _currentItem.claimerLat!,
-                              lng: _currentItem.claimerLng!,
-                            ),
-                          if (_currentItem.handoverZone == null &&
-                              _currentItem.claimerZone == null) ...[
-                            Text(
-                              'Verifikasi posisi Anda di zona aman kampus UNIMAL & lihat titik koordinat langsung di Google Maps sebelum bertemu.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                height: 1.4,
-                                color: isDark
-                                    ? const Color(0xFF94A3B8)
-                                    : const Color(0xFF64748B),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
+                          Builder(
+                            builder: (context) {
+                              final role = (widget.userProfile['role'] ?? '').toLowerCase();
+                              final email = (widget.userProfile['email'] ?? '').toLowerCase();
+                              final currentNim = (widget.userProfile['nim'] ?? '').trim();
+                              final isAdmin = role == 'admin' ||
+                                  email == 'muslim.240170036@mhs.unimal.ac.id';
+                              final isClaimer = currentNim.isNotEmpty &&
+                                  (_currentItem.claimerNim ?? '').trim() == currentNim;
+                              final canSeeReporterCoords = _currentItem.isMyReport || isAdmin;
+                              final canSeeClaimerCoords =
+                                  _currentItem.isMyReport || isClaimer || isAdmin;
+                              final hasAnyCheckIn =
+                                  _currentItem.handoverZone != null ||
+                                  _currentItem.claimerZone != null;
+
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (canSeeReporterCoords &&
+                                      _currentItem.handoverZone != null &&
+                                      _currentItem.handoverLat != null &&
+                                      _currentItem.handoverLng != null)
+                                    _buildGpsZoneCard(
+                                      roleLabel: 'Check-in Pelapor (${_currentItem.reporterName})',
+                                      zone: _currentItem.handoverZone!,
+                                      lat: _currentItem.handoverLat!,
+                                      lng: _currentItem.handoverLng!,
+                                    ),
+                                  if (canSeeClaimerCoords &&
+                                      _currentItem.claimerZone != null &&
+                                      _currentItem.claimerLat != null &&
+                                      _currentItem.claimerLng != null)
+                                    _buildGpsZoneCard(
+                                      roleLabel:
+                                          'Check-in Pengklaim (${(_currentItem.claimerName ?? '').isNotEmpty ? _currentItem.claimerName : "Pihak Kedua"}${(_currentItem.claimerNim ?? '').isNotEmpty ? " • ${_currentItem.claimerNim}" : ""})',
+                                      zone: _currentItem.claimerZone!,
+                                      lat: _currentItem.claimerLat!,
+                                      lng: _currentItem.claimerLng!,
+                                    ),
+                                  if (hasAnyCheckIn &&
+                                      !canSeeReporterCoords &&
+                                      !canSeeClaimerCoords)
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      margin: const EdgeInsets.only(bottom: 12),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? const Color(0xFF0F172A)
+                                            : const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.lock_outline_rounded,
+                                            size: 17,
+                                            color: Color(0xFF0D9488),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              'Titik koordinat Check-in GPS tersimpan secara privat hanya untuk pihak terkait & admin.',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                height: 1.35,
+                                                color: isDark
+                                                    ? const Color(0xFFCBD5E1)
+                                                    : const Color(0xFF475569),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (!hasAnyCheckIn) ...[
+                                    Text(
+                                      'Verifikasi posisi Anda di zona aman kampus UNIMAL & lihat titik koordinat langsung di Google Maps sebelum bertemu.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        height: 1.4,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                  ],
+                                ],
+                              );
+                            },
+                          ),
                           Row(
                             children: [
                               Expanded(
