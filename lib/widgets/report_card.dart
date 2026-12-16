@@ -182,13 +182,20 @@ class ReportCard extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: isResolved ? Colors.grey.shade700 : typeColor,
+                              color: isResolved
+                                  ? Colors.grey.shade700
+                                  : (item.isInProgress
+                                      ? const Color(0xFFD97706)
+                                      : typeColor),
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: isResolved
                                   ? []
                                   : [
                                       BoxShadow(
-                                        color: typeColor.withValues(alpha: 0.5),
+                                        color: (item.isInProgress
+                                                ? const Color(0xFFD97706)
+                                                : typeColor)
+                                            .withValues(alpha: 0.5),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
@@ -200,9 +207,11 @@ class ReportCard extends StatelessWidget {
                                 Icon(
                                   isResolved
                                       ? Icons.done_all_rounded
-                                      : (item.type == ReportType.lost
-                                          ? Icons.search_rounded
-                                          : Icons.pan_tool_rounded),
+                                      : (item.isInProgress
+                                          ? Icons.sync_rounded
+                                          : (item.type == ReportType.lost
+                                              ? Icons.search_rounded
+                                              : Icons.pan_tool_rounded)),
                                   size: 13,
                                   color: Colors.white,
                                 ),
@@ -210,7 +219,9 @@ class ReportCard extends StatelessWidget {
                                 Text(
                                   isResolved
                                       ? 'ARSIP SELESAI'
-                                      : '● ${item.typeLabel.toUpperCase()}',
+                                      : (item.isInProgress
+                                          ? '● DALAM PROSES'
+                                          : '● ${item.typeLabel.toUpperCase()}'),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 11,

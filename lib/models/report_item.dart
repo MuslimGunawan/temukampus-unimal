@@ -71,6 +71,9 @@ class ReportItem {
 
   String get typeLabel => type == ReportType.lost ? 'HILANG' : 'DITEMUKAN';
 
+  bool get isInProgress =>
+      !isResolved && (claimerNim ?? '').trim().isNotEmpty;
+
   Color get typeColor =>
       type == ReportType.lost ? Colors.red.shade700 : Colors.teal.shade700;
 

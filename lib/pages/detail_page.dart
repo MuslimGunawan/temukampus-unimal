@@ -1008,7 +1008,11 @@ class _DetailPageState extends State<DetailPage> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: isResolved ? const Color(0xFF0F766E) : typeColor,
+                          color: isResolved
+                              ? const Color(0xFF0F766E)
+                              : (_currentItem.isInProgress
+                                  ? const Color(0xFFD97706)
+                                  : typeColor),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -1017,9 +1021,11 @@ class _DetailPageState extends State<DetailPage> {
                             Icon(
                               isResolved
                                   ? Icons.check_circle_rounded
-                                  : (_currentItem.type == ReportType.lost
-                                      ? Icons.search_rounded
-                                      : Icons.pan_tool_rounded),
+                                  : (_currentItem.isInProgress
+                                      ? Icons.sync_rounded
+                                      : (_currentItem.type == ReportType.lost
+                                          ? Icons.search_rounded
+                                          : Icons.pan_tool_rounded)),
                               size: 13,
                               color: Colors.white,
                             ),
@@ -1027,7 +1033,9 @@ class _DetailPageState extends State<DetailPage> {
                             Text(
                               isResolved
                                   ? 'SUDAH KEMBALI'
-                                  : 'STATUS: ${_currentItem.typeLabel.toUpperCase()}',
+                                  : (_currentItem.isInProgress
+                                      ? 'DALAM PROSES'
+                                      : 'STATUS: ${_currentItem.typeLabel.toUpperCase()}'),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -1332,6 +1340,18 @@ class _DetailPageState extends State<DetailPage> {
                                       zone: _currentItem.handoverZone!,
                                       lat: _currentItem.handoverLat!,
                                       lng: _currentItem.handoverLng!,
+                                      resetLabel: 'Reset',
+                                      onReset: canSeeReporterCoords
+                                          ? () {
+                                              setState(() {
+                                                _currentItem.handoverLat = null;
+                                                _currentItem.handoverLng = null;
+                                                _currentItem.handoverZone = null;
+                                                _currentItem.handoverAt = null;
+                                              });
+                                              widget.onStatusChanged(_currentItem);
+                                            }
+                                          : null,
                                     ),
                                   if (canSeeClaimerCoords &&
                                       _currentItem.claimerZone != null &&
@@ -1343,7 +1363,13 @@ class _DetailPageState extends State<DetailPage> {
                                       zone: _currentItem.claimerZone!,
                                       lat: _currentItem.claimerLat!,
                                       lng: _currentItem.claimerLng!,
-                                      onReset: (_currentItem.isMyReport || isAdmin)
+                                      resetLabel:
+                                          (isClaimer && !_currentItem.isMyReport)
+                                              ? 'Batalkan'
+                                              : 'Reset',
+                                      onReset: (_currentItem.isMyReport ||
+                                              isClaimer ||
+                                              isAdmin)
                                           ? () {
                                               setState(() {
                                                 _currentItem.claimerLat = null;
@@ -1757,6 +1783,7 @@ class _DetailPageState extends State<DetailPage> {
     required String zone,
     required double lat,
     required double lng,
+    String resetLabel = 'Reset',
     VoidCallback? onReset,
   }) {
     final isSafe = zone.contains('Dalam Zona Aman');
@@ -1820,9 +1847,9 @@ class _DetailPageState extends State<DetailPage> {
                   ),
                   onPressed: onReset,
                   icon: const Icon(Icons.refresh_rounded, size: 14),
-                  label: const Text(
-                    'Reset',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  label: Text(
+                    resetLabel,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                 ),
                 const SizedBox(width: 6),
