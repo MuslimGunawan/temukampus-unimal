@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/report_item.dart';
 import '../services/supabase_service.dart';
@@ -325,6 +326,67 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
+  void _appendActivityLog(String action, String detail) {
+    final actorName = (widget.userProfile['name'] ?? '').trim();
+    final actorNim = (widget.userProfile['nim'] ?? '').trim();
+    final actor = actorName.isNotEmpty
+        ? (actorNim.isNotEmpty ? '$actorName ($actorNim)' : actorName)
+        : 'Pengguna';
+    _currentItem.activityLogs.insert(0, {
+      'action': action,
+      'actor': actor,
+      'detail': detail,
+      'at': DateTime.now().toIso8601String(),
+    });
+    if (_currentItem.activityLogs.length > 30) {
+      _currentItem.activityLogs = _currentItem.activityLogs.sublist(0, 30);
+    }
+  }
+
+  Future<bool> _allowGpsAction() async {
+    final role = (widget.userProfile['role'] ?? '').toLowerCase();
+    final email = (widget.userProfile['email'] ?? '').toLowerCase();
+    if (role == 'admin' || email == 'muslim.240170036@mhs.unimal.ac.id') {
+      return true;
+    }
+    final nim = (widget.userProfile['nim'] ?? 'anon').trim();
+    final prefs = await SharedPreferences.getInstance();
+    final countKey = 'gps_cnt_${_currentItem.id}_$nim';
+    final timeKey = 'gps_ts_${_currentItem.id}_$nim';
+    final count = prefs.getInt(countKey) ?? 0;
+    final lastMs = prefs.getInt(timeKey) ?? 0;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+    if (count >= 5) {
+      if (mounted) {
+        AppModal.showNotification(
+          context,
+          title: 'Batas Check-in Tercapai',
+          message:
+              'Demi mencegah spam, aksi Check-in GPS dibatasi maksimal 5 kali per laporan.',
+          type: AppModalType.warning,
+        );
+      }
+      return false;
+    }
+    final elapsedSec = (nowMs - lastMs) ~/ 1000;
+    if (lastMs > 0 && elapsedSec < 20) {
+      if (mounted) {
+        AppModal.showNotification(
+          context,
+          title: 'Tunggu Sebentar',
+          message:
+              'Mohon tunggu ${20 - elapsedSec} detik sebelum melakukan Check-in GPS lagi.',
+          type: AppModalType.warning,
+        );
+      }
+      return false;
+    }
+    await prefs.setInt(countKey, count + 1);
+    await prefs.setInt(timeKey, nowMs);
+    return true;
+  }
+
   Future<void> _openInGoogleMaps(double lat, double lng) async {
     final uri = Uri.parse(
       'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
@@ -364,6 +426,7 @@ class _DetailPageState extends State<DetailPage> {
       );
       return;
     }
+    if (!await _allowGpsAction()) return;
     setState(() => _isCheckingIn = true);
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -441,6 +504,10 @@ class _DetailPageState extends State<DetailPage> {
           _currentItem.handoverLng = pos.longitude;
           _currentItem.handoverZone = zoneText;
           _currentItem.handoverAt = DateTime.now();
+          _appendActivityLog(
+            'Check-in Pelapor',
+            '$zoneText (${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)})',
+          );
         } else {
           _currentItem.isMyReport = false;
           _currentItem.claimerLat = pos.latitude;
@@ -449,6 +516,10 @@ class _DetailPageState extends State<DetailPage> {
           _currentItem.claimerAt = DateTime.now();
           _currentItem.claimerName = widget.userProfile['name']?.trim() ?? '';
           _currentItem.claimerNim = currentNim;
+          _appendActivityLog(
+            'Check-in Pengklaim',
+            '$zoneText (${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)})',
+          );
         }
       });
       widget.onStatusChanged(_currentItem);
@@ -812,6 +883,7 @@ class _DetailPageState extends State<DetailPage> {
                   setState(() {
                     _currentItem.isFlagged = true;
                     _currentItem.flagReason = selectedReason;
+                    _appendActivityLog('Laporan Mencurigakan', selectedReason);
                   });
                   widget.onStatusChanged(_currentItem);
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -1344,6 +1416,10 @@ class _DetailPageState extends State<DetailPage> {
                                       onReset: canSeeReporterCoords
                                           ? () {
                                               setState(() {
+                                                _appendActivityLog(
+                                                  'Reset Check-in Pelapor',
+                                                  'Koordinat sebelumnya: ${_currentItem.handoverLat?.toStringAsFixed(5)}, ${_currentItem.handoverLng?.toStringAsFixed(5)}',
+                                                );
                                                 _currentItem.handoverLat = null;
                                                 _currentItem.handoverLng = null;
                                                 _currentItem.handoverZone = null;
@@ -1372,6 +1448,14 @@ class _DetailPageState extends State<DetailPage> {
                                               isAdmin)
                                           ? () {
                                               setState(() {
+                                                final prevClaimer =
+                                                    '${_currentItem.claimerName ?? ""} (${_currentItem.claimerNim ?? ""})';
+                                                _appendActivityLog(
+                                                  (isClaimer && !_currentItem.isMyReport)
+                                                      ? 'Batalkan Check-in'
+                                                      : 'Reset Check-in Pengklaim',
+                                                  'Pengklaim: $prevClaimer • ${_currentItem.claimerLat?.toStringAsFixed(5)}, ${_currentItem.claimerLng?.toStringAsFixed(5)}',
+                                                );
                                                 _currentItem.claimerLat = null;
                                                 _currentItem.claimerLng = null;
                                                 _currentItem.claimerZone = null;
@@ -1486,6 +1570,8 @@ class _DetailPageState extends State<DetailPage> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    _buildActivityLogCard(isDark),
                     const SizedBox(height: 22),
                   ] else
                     const SizedBox(height: 24),
@@ -1775,6 +1861,109 @@ class _DetailPageState extends State<DetailPage> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildActivityLogCard(bool isDark) {
+    final role = (widget.userProfile['role'] ?? '').toLowerCase();
+    final email = (widget.userProfile['email'] ?? '').toLowerCase();
+    final currentNim = (widget.userProfile['nim'] ?? '').trim();
+    final isAdmin = role == 'admin' || email == 'muslim.240170036@mhs.unimal.ac.id';
+    final isClaimer = currentNim.isNotEmpty &&
+        (_currentItem.claimerNim ?? '').trim() == currentNim;
+    final canViewLogs = _currentItem.isMyReport || isClaimer || isAdmin;
+
+    if (!canViewLogs || _currentItem.activityLogs.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          leading: const Icon(
+            Icons.history_rounded,
+            size: 19,
+            color: Color(0xFF0D9488),
+          ),
+          title: Text(
+            'Riwayat Aktivitas (${_currentItem.activityLogs.length})',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+          ),
+          subtitle: Text(
+            'Jejak permanen Check-in & Reset (anti-hilang jejak)',
+            style: TextStyle(
+              fontSize: 11,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+          ),
+          children: _currentItem.activityLogs.take(12).map((log) {
+            final at = DateTime.tryParse(log['at']?.toString() ?? '');
+            final timeStr = at != null
+                ? '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}'
+                : '';
+            return Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${log['action'] ?? ''} • ${log['actor'] ?? ''}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      if (timeStr.isNotEmpty)
+                        Text(
+                          timeStr,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if ((log['detail']?.toString() ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      log['detail'].toString(),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF475569),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+      ),
     );
   }
 

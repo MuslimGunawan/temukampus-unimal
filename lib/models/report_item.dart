@@ -34,6 +34,7 @@ class ReportItem {
   DateTime? claimerAt;
   String? claimerName;
   String? claimerNim;
+  List<Map<String, dynamic>> activityLogs;
 
   ReportItem({
     required this.id,
@@ -67,7 +68,8 @@ class ReportItem {
     this.claimerAt,
     this.claimerName,
     this.claimerNim,
-  });
+    List<Map<String, dynamic>>? activityLogs,
+  }) : activityLogs = activityLogs ?? [];
 
   String get typeLabel => type == ReportType.lost ? 'HILANG' : 'DITEMUKAN';
 
