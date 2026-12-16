@@ -412,19 +412,25 @@ class _DetailPageState extends State<DetailPage> {
           : 'Di Luar Area Kampus UNIMAL (Waspada!)';
 
       if (!mounted) return;
+      final currentNim = (widget.userProfile['nim'] ?? '').trim();
+      final isReporter = currentNim.isNotEmpty &&
+              _currentItem.reporterNim.trim().isNotEmpty
+          ? _currentItem.reporterNim.trim() == currentNim
+          : _currentItem.isMyReport;
       setState(() {
-        if (_currentItem.isMyReport) {
+        if (isReporter) {
           _currentItem.handoverLat = pos.latitude;
           _currentItem.handoverLng = pos.longitude;
           _currentItem.handoverZone = zoneText;
           _currentItem.handoverAt = DateTime.now();
         } else {
+          _currentItem.isMyReport = false;
           _currentItem.claimerLat = pos.latitude;
           _currentItem.claimerLng = pos.longitude;
           _currentItem.claimerZone = zoneText;
           _currentItem.claimerAt = DateTime.now();
           _currentItem.claimerName = widget.userProfile['name']?.trim() ?? '';
-          _currentItem.claimerNim = widget.userProfile['nim']?.trim() ?? '';
+          _currentItem.claimerNim = currentNim;
         }
       });
       widget.onStatusChanged(_currentItem);

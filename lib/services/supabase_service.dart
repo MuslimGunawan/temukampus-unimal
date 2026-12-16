@@ -6,7 +6,7 @@ import '../models/report_item.dart';
 
 /// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
-  static const String currentAppVersion = '3.6.3';
+  static const String currentAppVersion = '3.6.4';
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbXFybGRnaHN3YWxucWxkcXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQzMDMsImV4cCI6MjExMjI5MDMwM30.QDLikc4HnUaw8PE9q-yMlyM9zPIdHCOo8rcRSqRNACw';
@@ -233,9 +233,14 @@ class SupabaseService {
     final repNim = (row['reporter_nim'] as String? ?? '').trim();
     final rowUserId = row['user_id']?.toString() ?? '';
     final uid = currentUser?.id ?? '';
-    final isMine = myIds.contains(id) ||
-        (uid.isNotEmpty && rowUserId == uid) ||
-        (currentNim.isNotEmpty && repNim.isNotEmpty && repNim == currentNim);
+    final matchesUid = uid.isNotEmpty && rowUserId.isNotEmpty && rowUserId == uid;
+    final matchesNim =
+        currentNim.isNotEmpty && repNim.isNotEmpty && repNim == currentNim;
+    final isOtherUser =
+        (uid.isNotEmpty && rowUserId.isNotEmpty && rowUserId != uid) ||
+            (currentNim.isNotEmpty && repNim.isNotEmpty && repNim != currentNim);
+    final isMine =
+        matchesUid || matchesNim || (!isOtherUser && myIds.contains(id));
 
     return ReportItem(
       id: id,
