@@ -6,7 +6,7 @@ import '../models/report_item.dart';
 
 /// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
-  static const String currentAppVersion = '3.5.0';
+  static const String currentAppVersion = '3.6.0';
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbXFybGRnaHN3YWxucWxkcXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQzMDMsImV4cCI6MjExMjI5MDMwM30.QDLikc4HnUaw8PE9q-yMlyM9zPIdHCOo8rcRSqRNACw';
@@ -267,6 +267,14 @@ class SupabaseService {
       handoverAt: row['handover_at'] != null
           ? DateTime.tryParse(row['handover_at'].toString())
           : null,
+      claimerLat: (row['claimer_lat'] as num?)?.toDouble(),
+      claimerLng: (row['claimer_lng'] as num?)?.toDouble(),
+      claimerZone: row['claimer_zone'] as String?,
+      claimerAt: row['claimer_at'] != null
+          ? DateTime.tryParse(row['claimer_at'].toString())
+          : null,
+      claimerName: row['claimer_name'] as String?,
+      claimerNim: row['claimer_nim'] as String?,
     );
   }
 
@@ -294,6 +302,12 @@ class SupabaseService {
       'handover_lng': item.handoverLng,
       'handover_zone': item.handoverZone,
       'handover_at': item.handoverAt?.toIso8601String(),
+      'claimer_lat': item.claimerLat,
+      'claimer_lng': item.claimerLng,
+      'claimer_zone': item.claimerZone,
+      'claimer_at': item.claimerAt?.toIso8601String(),
+      'claimer_name': item.claimerName,
+      'claimer_nim': item.claimerNim,
     };
   }
 

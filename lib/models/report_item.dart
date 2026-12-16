@@ -28,6 +28,12 @@ class ReportItem {
   double? handoverLng;
   String? handoverZone;
   DateTime? handoverAt;
+  double? claimerLat;
+  double? claimerLng;
+  String? claimerZone;
+  DateTime? claimerAt;
+  String? claimerName;
+  String? claimerNim;
 
   ReportItem({
     required this.id,
@@ -55,6 +61,12 @@ class ReportItem {
     this.handoverLng,
     this.handoverZone,
     this.handoverAt,
+    this.claimerLat,
+    this.claimerLng,
+    this.claimerZone,
+    this.claimerAt,
+    this.claimerName,
+    this.claimerNim,
   });
 
   String get typeLabel => type == ReportType.lost ? 'HILANG' : 'DITEMUKAN';

@@ -307,7 +307,27 @@ class _DetailPageState extends State<DetailPage> {
     );
   }
 
+  Future<void> _openInGoogleMaps(double lat, double lng) async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   Future<void> _performGpsHandoverCheckIn() async {
+    final hasBiodata = (widget.userProfile['name']?.trim().isNotEmpty ?? false) &&
+        (widget.userProfile['nim']?.trim().isNotEmpty ?? false) &&
+        (widget.userProfile['phone']?.trim().isNotEmpty ?? false);
+    if (!_currentItem.isMyReport && !hasBiodata) {
+      AppModal.showNotification(
+        context,
+        title: 'Lengkapi Biodata Dahulu',
+        message:
+            'Untuk mencegah penyalahgunaan, Anda wajib melengkapi Nama, NIM, dan No. WhatsApp di menu Akun sebelum melakukan Check-in GPS.',
+        type: AppModalType.warning,
+      );
+      return;
+    }
     setState(() => _isCheckingIn = true);
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -375,10 +395,19 @@ class _DetailPageState extends State<DetailPage> {
 
       if (!mounted) return;
       setState(() {
-        _currentItem.handoverLat = pos.latitude;
-        _currentItem.handoverLng = pos.longitude;
-        _currentItem.handoverZone = zoneText;
-        _currentItem.handoverAt = DateTime.now();
+        if (_currentItem.isMyReport) {
+          _currentItem.handoverLat = pos.latitude;
+          _currentItem.handoverLng = pos.longitude;
+          _currentItem.handoverZone = zoneText;
+          _currentItem.handoverAt = DateTime.now();
+        } else {
+          _currentItem.claimerLat = pos.latitude;
+          _currentItem.claimerLng = pos.longitude;
+          _currentItem.claimerZone = zoneText;
+          _currentItem.claimerAt = DateTime.now();
+          _currentItem.claimerName = widget.userProfile['name']?.trim() ?? '';
+          _currentItem.claimerNim = widget.userProfile['nim']?.trim() ?? '';
+        }
       });
       widget.onStatusChanged(_currentItem);
 
@@ -660,40 +689,74 @@ class _DetailPageState extends State<DetailPage> {
               'Laporkan Laporan Mencurigakan',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Bantu jaga keamanan sesama mahasiswa UNIMAL dari potensi penipuan atau jebakan fisik.',
-                  style: TextStyle(fontSize: 12.5),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Alasan Pelaporan:',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedReason,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Bantu jaga keamanan sesama mahasiswa UNIMAL dari potensi penipuan atau jebakan fisik.',
+                    style: TextStyle(fontSize: 12.5, height: 1.4),
                   ),
-                  items: reasons.map((r) {
-                    return DropdownMenuItem(
-                      value: r,
-                      child: Text(r, style: const TextStyle(fontSize: 12)),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Alasan Pelaporan:',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  ...reasons.map((r) {
+                    final selected = selectedReason == r;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => setDlgState(() => selectedReason = r),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? const Color(0xFFEF4444).withValues(alpha: 0.12)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: selected
+                                  ? const Color(0xFFEF4444)
+                                  : Colors.grey.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                selected
+                                    ? Icons.radio_button_checked_rounded
+                                    : Icons.radio_button_off_rounded,
+                                size: 17,
+                                color: selected
+                                    ? const Color(0xFFEF4444)
+                                    : Colors.grey,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  r,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.35,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setDlgState(() => selectedReason = val);
-                    }
-                  },
-                ),
-              ],
+                  }),
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -1199,46 +1262,29 @@ class _DetailPageState extends State<DetailPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (_currentItem.handoverZone != null) ...[
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              margin: const EdgeInsets.only(bottom: 12),
-                              decoration: BoxDecoration(
-                                color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
-                                    ? const Color(0xFFDCFCE7)
-                                    : const Color(0xFFFEF2F2),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    _currentItem.handoverZone!.contains('Dalam Zona Aman')
-                                        ? Icons.verified_user_rounded
-                                        : Icons.warning_amber_rounded,
-                                    size: 18,
-                                    color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
-                                        ? const Color(0xFF15803D)
-                                        : const Color(0xFFB91C1C),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      '${_currentItem.handoverZone!}\n(${_currentItem.handoverLat?.toStringAsFixed(5)}, ${_currentItem.handoverLng?.toStringAsFixed(5)})',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: _currentItem.handoverZone!.contains('Dalam Zona Aman')
-                                            ? const Color(0xFF166534)
-                                            : const Color(0xFF991B1B),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          if (_currentItem.handoverZone != null &&
+                              _currentItem.handoverLat != null &&
+                              _currentItem.handoverLng != null)
+                            _buildGpsZoneCard(
+                              roleLabel: 'Check-in Pelapor (${_currentItem.reporterName})',
+                              zone: _currentItem.handoverZone!,
+                              lat: _currentItem.handoverLat!,
+                              lng: _currentItem.handoverLng!,
                             ),
-                          ] else ...[
+                          if (_currentItem.claimerZone != null &&
+                              _currentItem.claimerLat != null &&
+                              _currentItem.claimerLng != null)
+                            _buildGpsZoneCard(
+                              roleLabel:
+                                  'Check-in Pengklaim (${(_currentItem.claimerName ?? '').isNotEmpty ? _currentItem.claimerName : "Pihak Kedua"}${(_currentItem.claimerNim ?? '').isNotEmpty ? " • ${_currentItem.claimerNim}" : ""})',
+                              zone: _currentItem.claimerZone!,
+                              lat: _currentItem.claimerLat!,
+                              lng: _currentItem.claimerLng!,
+                            ),
+                          if (_currentItem.handoverZone == null &&
+                              _currentItem.claimerZone == null) ...[
                             Text(
-                              'Verifikasi posisi Anda di zona aman kampus UNIMAL & bagikan titik GPS ke teman sebelum bertemu.',
+                              'Verifikasi posisi Anda di zona aman kampus UNIMAL & lihat titik koordinat langsung di Google Maps sebelum bertemu.',
                               style: TextStyle(
                                 fontSize: 12,
                                 height: 1.4,
@@ -1589,6 +1635,88 @@ class _DetailPageState extends State<DetailPage> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildGpsZoneCard({
+    required String roleLabel,
+    required String zone,
+    required double lat,
+    required double lng,
+  }) {
+    final isSafe = zone.contains('Dalam Zona Aman');
+    return Container(
+      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: isSafe ? const Color(0xFFDCFCE7) : const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isSafe ? Icons.verified_user_rounded : Icons.warning_amber_rounded,
+                size: 18,
+                color: isSafe ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      roleLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: isSafe
+                            ? const Color(0xFF14532D)
+                            : const Color(0xFF7F1D1D),
+                      ),
+                    ),
+                    Text(
+                      '$zone\n(${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)})',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isSafe
+                            ? const Color(0xFF166534)
+                            : const Color(0xFF991B1B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                backgroundColor: Colors.white.withValues(alpha: 0.75),
+                foregroundColor: isSafe
+                    ? const Color(0xFF15803D)
+                    : const Color(0xFFB91C1C),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: () => _openInGoogleMaps(lat, lng),
+              icon: const Icon(Icons.map_rounded, size: 15),
+              label: const Text(
+                'Lihat di Peta',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
