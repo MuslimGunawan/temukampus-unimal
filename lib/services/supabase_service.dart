@@ -6,7 +6,7 @@ import '../models/report_item.dart';
 
 /// Layanan sinkronisasi real-time laporan & profil berbasis NIM ke Supabase Cloud.
 class SupabaseService {
-  static const String currentAppVersion = '3.6.1';
+  static const String currentAppVersion = '3.6.2';
   static const String supabaseUrl = 'https://hemqrldghswalnqldqpf.supabase.co';
   static const String supabaseAnonKey =
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhlbXFybGRnaHN3YWxucWxkcXBmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MTQzMDMsImV4cCI6MjExMjI5MDMwM30.QDLikc4HnUaw8PE9q-yMlyM9zPIdHCOo8rcRSqRNACw';
@@ -369,6 +369,33 @@ class SupabaseService {
                 .map((r) => _fromRow(
                     r, myIds, bookmarkIds, currentNim, avatarByNim))
                 .toList();
+          });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Stream real-time satu laporan berdasarkan ID agar DetailPage langsung sinkron.
+  static Stream<ReportItem?>? watchReportById(String id, String currentNim) {
+    final client = _client;
+    if (client == null) return null;
+    try {
+      return client
+          .from('reports')
+          .stream(primaryKey: ['id'])
+          .eq('id', id)
+          .asyncMap((rows) async {
+            if (rows.isEmpty) return null;
+            final myIds = await _loadLocalSet(_myIdsKey);
+            final bookmarkIds = await _loadLocalSet(_bookmarksKey);
+            final avatarByNim = await _fetchAvatarMap();
+            return _fromRow(
+              rows.first,
+              myIds,
+              bookmarkIds,
+              currentNim.trim(),
+              avatarByNim,
+            );
           });
     } catch (_) {
       return null;

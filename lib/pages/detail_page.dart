@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/report_item.dart';
+import '../services/supabase_service.dart';
 import '../widgets/app_modal.dart';
 import 'add_report_page.dart';
 
@@ -31,11 +33,27 @@ class DetailPage extends StatefulWidget {
 class _DetailPageState extends State<DetailPage> {
   late ReportItem _currentItem;
   bool _isCheckingIn = false;
+  StreamSubscription<ReportItem?>? _liveSub;
 
   @override
   void initState() {
     super.initState();
     _currentItem = widget.item;
+    final nim = (widget.userProfile['nim'] ?? '').trim();
+    _liveSub = SupabaseService.watchReportById(_currentItem.id, nim)?.listen(
+      (latest) {
+        if (latest != null && mounted) {
+          setState(() => _currentItem = latest);
+        }
+      },
+      onError: (_) {},
+    );
+  }
+
+  @override
+  void dispose() {
+    _liveSub?.cancel();
+    super.dispose();
   }
 
   String _formatDateFull(DateTime dt) {
