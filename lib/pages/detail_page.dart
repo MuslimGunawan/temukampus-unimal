@@ -1393,7 +1393,8 @@ class _DetailPageState extends State<DetailPage> {
                                   email == 'muslim.240170036@mhs.unimal.ac.id';
                               final isClaimer = currentNim.isNotEmpty &&
                                   (_currentItem.claimerNim ?? '').trim() == currentNim;
-                              final canSeeReporterCoords = _currentItem.isMyReport || isAdmin;
+                              final canSeeReporterCoords =
+                                  _currentItem.isMyReport || isClaimer || isAdmin;
                               final canSeeClaimerCoords =
                                   _currentItem.isMyReport || isClaimer || isAdmin;
                               final hasAnyCheckIn =
